@@ -1,0 +1,190 @@
+"""Split a parsed document into chunks that follow its sections.
+
+- A chunk never crosses into an unrelated section. Tiny neighbours with the same parent merge.
+- Tables stay whole up to a hard limit, then split between rows with the caption repeated.
+- Each chunk names its section, so the full section can be handed to the LLM later.
+"""
+
+import re
+from collections.abc import Callable, Iterator
+from dataclasses import asdict, dataclass
+
+from .model import Block, ParsedDocument
+
+PIECE = re.compile(r"[A-Za-z]+|\d|[^\w\s]|\w")
+SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[\"'(\[A-Z0-9])")
+
+
+def estimate_tokens(text: str) -> int:
+    """Close to an LLM tokenizer without loading one: digits and symbols cost one each."""
+    return sum(1 + (len(p) - 1) // 8 for p in PIECE.findall(text))
+
+
+@dataclass
+class Chunk:
+    chunk_id: str
+    doc_id: str
+    section_id: str
+    path: list[str]  # headings from the top down
+    kind: str  # text | table | figure
+    text: str
+    first_page: int
+    last_page: int
+    tokens: int
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def search_text(self, title: str) -> str:
+        """What gets indexed: a chunk alone often doesn't say what document or part it is in."""
+        return "\n".join([" > ".join([title, *self.path]), self.text])
+
+
+@dataclass
+class Section:
+    index: int
+    path: list[str]
+    blocks: list[Block]
+
+
+def sections(doc: ParsedDocument) -> list[Section]:
+    out = [Section(0, [], [])]
+    stack: list[tuple[int, str]] = []
+    for block in doc.blocks:
+        if block.kind == "heading":
+            while stack and stack[-1][0] >= block.level:
+                stack.pop()
+            stack.append((block.level, block.text))
+            out.append(Section(len(out), [text for _, text in stack], []))
+        else:
+            out[-1].blocks.append(block)
+    return [s for s in out if s.blocks]
+
+
+def _split_text(text: str, limit: int, count: Callable[[str], int]) -> Iterator[str]:
+    """Split at sentences; a single over-long sentence is split at words."""
+    parts: list[str] = []
+    for sentence in SENTENCE.split(text):
+        if count(sentence) <= limit:
+            parts.append(sentence)
+            continue
+        words, piece = sentence.split(), []
+        size = 0
+        for word in words:
+            cost = count(word)
+            if piece and size + cost > limit:
+                parts.append(" ".join(piece))
+                piece, size = [], 0
+            piece.append(word)
+            size += cost
+        parts.append(" ".join(piece))
+    yield from _pack(parts, limit, count, " ")
+
+
+def _pack(parts: list[str], limit: int, count: Callable[[str], int], glue: str) -> Iterator[str]:
+    held: list[str] = []
+    size = 0
+    for part in parts:
+        cost = count(part)
+        if held and size + cost > limit:
+            yield glue.join(held)
+            held, size = [], 0
+        held.append(part)
+        size += cost
+    if held:
+        yield glue.join(held)
+
+
+def chunk_document(
+    doc: ParsedDocument,
+    target: int = 400,
+    minimum: int = 80,
+    table_limit: int = 1200,
+    count: Callable[[str], int] = estimate_tokens,
+) -> list[Chunk]:
+    chunks: list[Chunk] = []
+
+    def add(section: str, path: list[str], kind: str, text: str, pages: tuple[int, int]) -> None:
+        number = f"{doc.doc_id}/c{len(chunks):04d}"
+        chunks.append(Chunk(number, doc.doc_id, section, path, kind, text, *pages, count(text)))
+
+    held: list[tuple[str, int]] = []  # text and page
+    held_path: list[str] = []
+    held_section = ""
+    size = 0
+
+    def flush() -> None:
+        nonlocal held, size
+        if held:
+            pages = (min(p for _, p in held), max(p for _, p in held))
+            add(held_section, held_path, "text", "\n".join(t for t, _ in held), pages)
+        held, size = [], 0
+
+    for section in sections(doc):
+        name = f"{doc.doc_id}/s{section.index:04d}"
+        siblings = held_path[:-1] == section.path[:-1] and len(section.path) > 1
+        if held and size < minimum and siblings and held_path:
+            # Both headings go into the text, because the path now stops at their parent.
+            if held_path != section.path[:-1]:
+                held.insert(0, (held_path[-1], held[0][1]))
+            held.append((section.path[-1], section.blocks[0].page))
+            held_path = section.path[:-1]
+            size += count(section.path[-1])
+        else:
+            flush()
+            held_path, held_section = section.path, name
+        caption = ""
+        for block in section.blocks:
+            if block.kind == "caption":
+                is_table = block.text.lower().startswith("table")
+                caption = block.text if is_table else ""
+                if is_table:
+                    continue
+                continue  # figure captions get a chunk of their own below
+            if block.kind == "table":
+                body = block.text.split("\n")
+                room = max(target // 2, table_limit - count(caption))
+                for piece in _pack(body, room, count, "\n"):
+                    text = f"{caption}\n{piece}" if caption else piece
+                    add(name, section.path, "table", text, (block.page, block.page))
+                caption = ""
+                continue
+            if caption:  # the caption's table was not recognised, so keep the words
+                held.append((caption, block.page))
+                size += count(caption)
+                caption = ""
+            for piece in _split_text(block.text, target, count):
+                cost = count(piece)
+                if held and size + cost > target:
+                    flush()
+                    held_path, held_section = section.path, name
+                held.append((piece, block.page))
+                size += cost
+        if caption:
+            held.append((caption, section.blocks[-1].page))
+            size += count(caption)
+    flush()
+
+    for figure in doc.figures:
+        mentions: list[str] = []
+        room = target - count(figure.caption)
+        for mention in figure.mentions:
+            piece = next(_split_text(_around(mention, figure.label), max(room, 40), count), "")
+            if piece and count(piece) <= room:
+                mentions.append(piece)
+                room -= count(piece)
+        text = "\n".join([figure.caption, *mentions])
+        section = f"{doc.doc_id}/f{figure.label.split()[-1]}"
+        add(section, [figure.label], "figure", text, (figure.page, figure.page))
+    return chunks
+
+
+def _around(paragraph: str, label: str) -> str:
+    """The sentences that mention a figure, plus the one after each."""
+    number = re.escape(label.split()[-1])
+    sentences = SENTENCE.split(paragraph)
+    keep: set[int] = set()
+    for i, sentence in enumerate(sentences):
+        if re.search(rf"\b{number}\b", sentence):
+            keep.update((i, i + 1))
+    return " ".join(s for i, s in enumerate(sentences) if i in keep) or paragraph
