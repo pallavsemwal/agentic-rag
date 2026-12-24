@@ -9,10 +9,33 @@ import pypdfium2 as pdfium
 from pypdfium2 import raw
 
 from .figures import attach_mentions, figure_label
-from .layout import CAPTION, Line, build_blocks, drop_running_lines
+from .layout import CAPTION, STAMP, Line, build_blocks, drop_running_lines
 from .model import Figure, ParsedDocument
 
 EMPTY_PAGE = 50  # characters
+
+# Word's Symbol font arrives as private characters U+F020 to U+F0FF. These are the ones that
+# carry meaning in a report: Greek letters, limits, tolerances and degrees.
+SYMBOLS = {
+    0xF000 + ord(latin): greek
+    for latin, greek in zip(
+        "abgdezhqiklmnxoprstufcywABGDEZHQIKLMNXOPRSTUFCYW",
+        "αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ",
+        strict=True,
+    )
+}
+SYMBOLS |= {0xF000 + ord(c): c for c in "0123456789()+=,./<>[]%{}|"}
+SYMBOLS |= {
+    0xF02D: "-", 0xF0A3: "≤", 0xF0B0: "°", 0xF0B1: "±", 0xF0B3: "≥", 0xF0B4: "×", 0xF0B7: "•",
+    0xF0B9: "≠", 0xF0BB: "≈", 0xF0A5: "∞", 0xF0D7: "·", 0xF0D2: "®", 0xF0E5: "Σ", 0xF0F2: "∫",
+}  # fmt: skip
+
+
+def is_garbled(codes: list[int]) -> bool:
+    """Some PDFs embed fonts without saying which letter is which; the text is then noise."""
+    visible = [c for c in codes if c not in (2, 9, 10, 13, 32)]
+    odd = sum(c < 32 or c == 0xFFFD for c in visible)
+    return len(visible) > EMPTY_PAGE and odd > len(visible) * 0.1
 
 
 def page_lines(page: pdfium.PdfPage, number: int) -> list[Line]:
@@ -21,10 +44,15 @@ def page_lines(page: pdfium.PdfPage, number: int) -> list[Line]:
     lines: list[Line] = []
     start = 0
     codes = [raw.FPDFText_GetUnicode(textpage.raw, i) for i in range(count)]
+    if is_garbled(codes):
+        textpage.close()
+        return []
     for i in range(count + 1):
-        if i < count and codes[i] not in (10, 13):
+        # 2 is pdfium's mark for a hyphen at the end of a line, sometimes without a line break.
+        if i < count and codes[i] not in (2, 10, 13):
             continue
-        if i > start and (line := _line(textpage, codes, start, i, number)):
+        end = i + 1 if i < count and codes[i] == 2 else i
+        if end > start and (line := _line(textpage, codes, start, end, number)):
             lines.append(line)
         start = i + 1
     textpage.close()
@@ -35,7 +63,8 @@ def _line(textpage, codes: list[int], start: int, end: int, page: int) -> Line |
     text = "".join(chr(c) for c in codes[start:end] if c not in (0, 0xFFFF))
     # pdfium hands over UTF-16 halves for characters such as italic maths letters.
     text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
-    text = re.sub(r"[^\S\x02]+", " ", text).strip()
+    text = re.sub("[\ue000-\uf8ff]", " ", text.translate(SYMBOLS))
+    text = re.sub(r"[^\S\x02]+", " ", STAMP.sub(" ", text)).strip()
     if not text:
         return None
     visible = [i for i in range(start, end) if codes[i] > 32]
@@ -137,7 +166,7 @@ def parse(path: Path, doc_id: str, max_pages: int | None = 300) -> ParsedDocumen
         for index in range(read):
             page = pdf[index]
             heights[index + 1] = page.get_height()
-            found = page_lines(page, index + 1)
+            found = page_lines(page, index + 1)  # nothing if the page is garbled
             empty += sum(len(line.text) for line in found) < EMPTY_PAGE
             for line in found:
                 match = CAPTION.match(line.text)

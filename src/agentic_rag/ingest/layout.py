@@ -36,6 +36,15 @@ CONTENTS_TITLE = re.compile(
 )
 SENTENCE_END = re.compile(r"[.!?:;][\"')\]”’]*$")
 
+# Copies bought through a document reseller carry a barcode and a licence line, with the
+# buyer's name, on every page.
+STAMP = re.compile(
+    r"-*[`,-]*`[`,-]{8,}|Copyright NASA(?= Provided by|$)|Copyright National Aeronautics and Space Administration.*$|"
+    r"Provided by (?:IHS|Accuris)\b|Licensee=.*?(?=No reproduction|Not for|$)|"
+    r"No reproduction or networking permitted without license from \w+|"
+    r"Not for Resale,?\s*[\d/]*\s*[\d:]*\s*(?:M[DS]T)?"
+)
+
 
 @dataclass
 class Line:
@@ -113,6 +122,9 @@ def heading_level(
     """0 when the line is not a heading, otherwise its depth."""
     text = line.text.strip()
     letters = [c for c in text if c.isalpha()]
+    readable = len(letters) >= 0.6 * len(text.replace(" ", ""))
+    if not readable or not re.search(r"[A-Za-z]{4}", text):
+        return 0  # stray labels and scanning noise
     if len(text) > 130 or len(letters) < 3 or CAPTION.match(text) or CONTENTS_ENTRY.search(text):
         return 0
     if (level := bookmarks.get(_key(text))) is not None:
@@ -197,7 +209,7 @@ def build_blocks(lines: list[Line], bookmarks: dict[str, int] | None = None) -> 
         nonlocal current, kind, misses
         if current:
             if kind == "table":
-                text = "\n".join(line.text.strip() for line in current)
+                text = "\n".join(line.text.strip() for line in current).replace("\x02", "-")
             else:
                 text = join_lines([line.text for line in current], words)
             blocks.append(Block(kind, text, current[0].page, level if kind == "heading" else 0))

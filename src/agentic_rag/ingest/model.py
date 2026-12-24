@@ -32,7 +32,9 @@ class ParsedDocument:
     blocks: list[Block] = field(default_factory=list)
     figures: list[Figure] = field(default_factory=list)
     pages_read: int = 0  # below `pages` when the page cap cut the document
-    empty_pages: int = 0  # pages with almost no text, usually scans or full-page images
+    empty_pages: int = (
+        0  # pages with almost no readable text: scans, full-page images, broken fonts
+    )
 
     def text(self) -> str:
         return "\n".join(b.text for b in self.blocks)

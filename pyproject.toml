@@ -26,6 +26,7 @@ dev = [
 rag-corpus = "agentic_rag.corpus.cli:main"
 rag-eval = "agentic_rag.evaluation.cli:main"
 rag-ingest = "agentic_rag.ingest.cli:main"
+rag-check-questions = "agentic_rag.evaluation.questions:main"
 
 [build-system]
 requires = ["hatchling"]

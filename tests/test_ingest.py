@@ -1,8 +1,9 @@
 from agentic_rag.ingest.chunk import chunk_document, estimate_tokens, sections
 from agentic_rag.ingest.duplicates import find_duplicates
 from agentic_rag.ingest.figures import attach_mentions, mentioned_numbers
-from agentic_rag.ingest.layout import Line, build_blocks, drop_running_lines, join_lines
+from agentic_rag.ingest.layout import STAMP, Line, build_blocks, drop_running_lines, join_lines
 from agentic_rag.ingest.model import Block, ParsedDocument
+from agentic_rag.ingest.pdfium import is_garbled
 from agentic_rag.ingest.revisions import link_revisions, read_revision
 
 PROSE = "The structure shall be tested to the factors in this section before it is accepted for use"
@@ -200,3 +201,29 @@ def test_revision_formats_found_in_the_corpus():
 
 def test_token_estimate_counts_digits_separately():
     assert estimate_tokens("load 1.25") == 5
+
+
+def test_pages_with_unmapped_fonts_are_recognised():
+    assert is_garbled([5, 8, 22, 3] * 30)
+    assert not is_garbled([ord(c) for c in PROSE * 2])
+
+
+def test_headings_without_text_are_not_lost():
+    doc = make(
+        ("heading", "NASA-STD-1", 1, 1),
+        ("heading", "Approved: 2020-01-01", 1, 1),
+        ("heading", "1 Scope", 2, 1),
+        ("text", "This applies to all.", 2),
+    )
+    (chunk,) = chunk_document(doc)
+    assert chunk.text == "NASA-STD-1\nApproved: 2020-01-01\nThis applies to all."
+    assert (chunk.first_page, chunk.path) == (1, ["1 Scope"])
+
+
+def test_reseller_stamps_are_removed():
+    stamp = (
+        "Copyright NASA Provided by Accuris Licensee=NASA/1, User=Someone, A No reproduction or "
+        "networking permitted without license from Accuris Not for Resale, 09/27/2024 13:45:26 MDT "
+        "--`,`,```,,```,,,```,``````,`,`,-``,,`,,,,-``,,`,,,,---4.4.2.29 The provider shall act"
+    )
+    assert " ".join(STAMP.sub(" ", stamp).split()) == "4.4.2.29 The provider shall act"

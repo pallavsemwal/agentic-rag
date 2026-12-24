@@ -49,15 +49,26 @@ class Section:
 
 def sections(doc: ParsedDocument) -> list[Section]:
     out = [Section(0, [], [])]
-    stack: list[tuple[int, str]] = []
+    stack: list[tuple[int, Block, bool]] = []  # level, heading, whether any text sits under it
+    orphans: list[Block] = []
     for block in doc.blocks:
         if block.kind == "heading":
             while stack and stack[-1][0] >= block.level:
-                stack.pop()
-            stack.append((block.level, block.text))
-            out.append(Section(len(out), [text for _, text in stack], []))
-        else:
-            out[-1].blocks.append(block)
+                _, heading, used = stack.pop()
+                if not used:
+                    orphans.append(heading)
+            stack.append((block.level, block, False))
+            out.append(Section(len(out), [heading.text for _, heading, _ in stack], []))
+            continue
+        # A heading with nothing under it is often the title page: the document's number,
+        # revision and date. It leads the next text instead of getting lost.
+        out[-1].blocks.extend(Block("text", h.text, h.page) for h in orphans)
+        orphans = []
+        out[-1].blocks.append(block)
+        stack = [(level, heading, True) for level, heading, _ in stack]
+    out[-1].blocks.extend(Block("text", h.text, h.page) for h in orphans)
+    if stack and not stack[-1][2]:
+        out[-1].blocks.append(Block("text", stack[-1][1].text, stack[-1][1].page))
     return [s for s in out if s.blocks]
 
 
@@ -137,10 +148,8 @@ def chunk_document(
         for block in section.blocks:
             if block.kind == "caption":
                 is_table = block.text.lower().startswith("table")
-                caption = block.text if is_table else ""
-                if is_table:
-                    continue
-                continue  # figure captions get a chunk of their own below
+                caption = block.text if is_table else ""  # figures get their own chunks below
+                continue
             if block.kind == "table":
                 body = block.text.split("\n")
                 room = max(target // 2, table_limit - count(caption))
