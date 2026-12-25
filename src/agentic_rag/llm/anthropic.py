@@ -61,7 +61,7 @@ class Anthropic:
         try:
             output = schema.model_validate(json.loads(text))
         except (json.JSONDecodeError, ValidationError) as e:
-            raise LLMError(f"{self.name}: answer does not fit the schema", retryable=True) from e
+            raise LLMError(f"{self.name}: answer does not fit the schema", True, text) from e
         usage = response.usage
         return Reply(
             output,

@@ -29,6 +29,7 @@ dev = [
 [project.scripts]
 rag-corpus = "agentic_rag.corpus.cli:main"
 rag-eval = "agentic_rag.evaluation.cli:main"
+rag-debug = "agentic_rag.debug.app:main"
 rag-ingest = "agentic_rag.ingest.cli:main"
 rag-answers = "agentic_rag.evaluation.answers:main"
 rag-search = "agentic_rag.evaluation.retrieval:main"

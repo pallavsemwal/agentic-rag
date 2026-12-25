@@ -14,11 +14,14 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class LLMError(RuntimeError):
-    """The provider gave no usable answer. `retryable` says whether asking again could help."""
+    """The provider gave no usable answer. `retryable` says whether asking again could help.
 
-    def __init__(self, message: str, retryable: bool = False):
+    `raw` is the text the model did return, if any, for debugging.
+    """
+
+    def __init__(self, message: str, retryable: bool = False, raw: str = ""):
         super().__init__(message)
-        self.retryable = retryable
+        self.retryable, self.raw = retryable, raw
 
 
 @dataclass

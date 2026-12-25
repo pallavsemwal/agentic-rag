@@ -21,6 +21,20 @@ uv run rag-corpus download standards        # safe to stop and run again
 uv run pytest
 ```
 
+## Debug it in the browser
+
+`rag-debug` opens a page on your computer that shows every stage of a question: the search terms,
+each passage with its score, the exact prompt, every model attempt, the answer, timing and tokens.
+For the test questions it also says whether search or the model caused a wrong answer. It listens
+on this computer only.
+
+1. Get the parsed documents: unpack `slice-1000.tar.gz` into `data/ingest/`, or build them as below.
+2. Copy `.env.example` to `.env` and add a key for one provider. Search works without a key.
+3. Run `uv run rag-debug`. On Windows, double-click `start-debugger.cmd`, which also does the
+   unpacking if the file is in your Downloads folder.
+
+Results in `data/runs/` and `eval/results/` appear under Test questions.
+
 ## Build the 1,000-document slice
 
 ```bash
