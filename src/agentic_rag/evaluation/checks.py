@@ -47,6 +47,7 @@ def reviewer(model: str):
         reply = review(llm, question, answer, given)
         return reply.output.model_dump() | {
             "model": reply.model,
+            "llm_seconds": round(reply.seconds, 3),  # without the pause that keeps to a quota
             "input_tokens": reply.input_tokens,
             "output_tokens": reply.output_tokens,
         }

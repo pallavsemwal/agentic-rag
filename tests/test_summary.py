@@ -1,3 +1,4 @@
+from agentic_rag.evaluation.summaries import SinglePrompt, row
 from agentic_rag.llm import Reply
 from agentic_rag.rag.passages import Passage
 from agentic_rag.rag.summary import MERGE, Point, Points, Summariser, spread
@@ -58,3 +59,15 @@ def test_points_are_kept_only_if_they_pass_every_check():
     ]
     assert summary.calls == 3
     assert "REPORT__0" not in llm.prompts[0]  # one document at a time
+
+
+def test_a_single_prompt_gets_every_document_and_the_same_checks():
+    llm = Writer([])
+    llm.generate = lambda system, user, schema: Reply(
+        Points(
+            points=[Point(citations=[1, 2], text="2 dB, 7 dB"), Point(citations=[1], text="7 dB")]
+        ),
+        *(user, 1, 1, 1.0),
+    )
+    r = row("single", "fake", SinglePrompt(Search(), llm).summarise("margins"))
+    assert (r["documents_cited"], r["points_from_several"], len(r["dropped"])) == (2, 1, 1)

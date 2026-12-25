@@ -3,8 +3,11 @@ import json
 import pytest
 
 from agentic_rag.evaluation import checks as runner
+from agentic_rag.llm import LLMError, Reply
+from agentic_rag.rag.answer import Answerer, Draft
 from agentic_rag.rag.checks import claims, missing_items, quantities, unsupported_numbers
 from agentic_rag.rag.passages import Passage
+from agentic_rag.rag.review import Review
 
 
 def passage(text: str, document: str = "NASA-STD-5001 Revision A: Factors of safety") -> Passage:
@@ -92,3 +95,43 @@ def test_runner_checks_given_answers_and_continues(tmp_path, monkeypatch):
     assert (result["id"], result["numbers"]) == ("a", ["9 mm"])
     runner.main()
     assert (tmp_path / "run.code.jsonl").read_text() == first
+
+
+class Model:
+    """Writes one answer, or reviews it, as told."""
+
+    name = "fake"
+
+    def __init__(self, output):
+        self.output = output
+
+    def generate(self, system, user, schema):
+        if isinstance(self.output, LLMError):
+            raise self.output
+        return Reply(self.output, "fake", 1, 1, 0.1)
+
+
+def ask(text, reviewer=None, answered=True):
+    draft = Draft(citations=[1], answer=text, answered=answered, verdict="not applicable")
+    answerer = Answerer(None, Model(draft), reviewer=reviewer)
+    return answerer.ask_over("How wide is H4RG-1?", [passage("H4RG-1 is 2 mm wide.")])
+
+
+def reviewed(problem):
+    return Model(Review(asked="", found="", problem=problem, confidence=50))
+
+
+def test_answers_with_problems_are_not_supported():
+    assert ask("It is 2 mm.").supported
+    assert ask("It is 9 mm.").problems == ["not in the cited passages: 9 mm"]
+    assert not ask("It is 9 mm.").supported
+    assert ask("It is 2 mm.", reviewed("none")).supported
+    assert ask("It is 2 mm.", reviewed("wrong subject")).problems == ["review: wrong subject"]
+
+
+def test_an_answer_whose_review_failed_is_not_supported():
+    assert ask("It is 2 mm.", Model(LLMError("down"))).problems == ["review failed"]
+
+
+def test_declined_answers_are_not_checked():
+    assert ask("Nothing about 9 mm.", reviewed("incomplete"), answered=False).problems == []

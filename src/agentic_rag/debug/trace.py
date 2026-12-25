@@ -222,6 +222,7 @@ class Debugger:
                 "text": answer.text,
                 "answered": answer.answered,
                 "supported": answer.supported,
+                "problems": answer.problems,
                 "verdict": answer.verdict,
                 "citations": [sent[p.chunk_id] for p in answer.citations],
                 "invalid_citations": answer.invalid_citations,

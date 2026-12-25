@@ -121,8 +121,18 @@ class Summariser:
             return f"support {score:.2f}"
         return ""
 
+    def add(self, summary: Summary, point: Cited) -> None:
+        if reason := self.problem(summary.topic, point.text, point.passages):
+            summary.dropped.append((point.text, reason))
+        else:
+            summary.points.append(point)
+
+    def groups(self, topic: str) -> list[list[Passage]]:
+        ranked = self.search.search(topic, self.depth)
+        return spread(ranked, self.documents, self.per_document)
+
     def summarise(self, topic: str) -> Summary:
-        groups = spread(self.search.search(topic, self.depth), self.documents, self.per_document)
+        groups = self.groups(topic)
         summary = Summary(topic, [], passages=[p for g in groups for p in g])
         notes: list[Cited] = []
         for group in groups:
@@ -136,8 +146,5 @@ class Summariser:
         merged = self._points(summary, MERGE, f"Topic: {topic}\n\nNotes:\n\n{shown}", notes)
         for text, cited in merged:
             passages = list({p.chunk_id: p for n in cited for p in n.passages}.values())
-            if reason := self.problem(topic, text, passages):
-                summary.dropped.append((text, reason))
-            else:
-                summary.points.append(Cited(text, passages))
+            self.add(summary, Cited(text, passages))
         return summary

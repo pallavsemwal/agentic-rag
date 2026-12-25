@@ -3,6 +3,7 @@
 Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and RAG_PASSAGES.
 Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
 hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
+RAG_REVIEWER ("provider:model") adds a second reading of each answer by that model.
 """
 
 import logging
@@ -37,7 +38,8 @@ class Citation(BaseModel):
 class Answered(BaseModel):
     answer: str
     answered: bool
-    supported: bool = Field(description="Answered, with at least one valid citation")
+    supported: bool = Field(description="Answered, with a valid citation and no problem")
+    problems: list[str] = Field(description="What the checks found, empty if nothing")
     verdict: str
     citations: list[Citation]
     model: str
@@ -52,7 +54,9 @@ def from_environment() -> Answerer:
     if vectors := os.environ.get("RAG_VECTORS"):
         reranker = os.environ.get("RAG_RERANKER", "bge-reranker-v2-m3")
         search = from_folder(passages, Path(vectors), reranker)
-    return Answerer(search, llm, int(os.environ.get("RAG_PASSAGES", "8")))
+    reviewer = os.environ.get("RAG_REVIEWER")
+    k = int(os.environ.get("RAG_PASSAGES", "8"))
+    return Answerer(search, llm, k, connect(reviewer) if reviewer else None)
 
 
 def create_app(build=from_environment) -> FastAPI:
@@ -79,6 +83,7 @@ def create_app(build=from_environment) -> FastAPI:
             answer=a.text,
             answered=a.answered,
             supported=a.supported,
+            problems=a.problems,
             verdict=a.verdict,
             citations=[
                 Citation(

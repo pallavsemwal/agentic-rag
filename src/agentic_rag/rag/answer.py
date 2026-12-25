@@ -1,13 +1,15 @@
 """Answer a question from numbered passages, with citations that are checked."""
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from ..llm import LLM
+from ..llm import LLM, LLMError
+from .checks import missing_items, unsupported_numbers
 from .passages import Passage
+from .review import review
 
 SYSTEM = """\
 You answer questions about NASA technical reports and standards, using only the numbered \
@@ -49,11 +51,12 @@ class Answer:
     output_tokens: int
     search_seconds: float
     llm_seconds: float
+    problems: list[str] = field(default_factory=list)  # what the checks found
 
     @property
     def supported(self) -> bool:
-        """An answer without a single valid citation must not be shown as fact."""
-        return self.answered and bool(self.citations)
+        """An answer without a valid citation, or with a problem, must not be shown as fact."""
+        return self.answered and bool(self.citations) and not self.problems
 
 
 class Search(Protocol):
@@ -67,9 +70,28 @@ def prompt(question: str, passages: list[Passage]) -> str:
     return f"Passages:\n\n{shown or '(none found)'}\n\nQuestion: {question}"
 
 
+def problems(answer: Answer, reviewer: LLM | None = None) -> list[str]:
+    """Reasons not to trust an answer: named items and numbers by rule, then a second reading."""
+    if not answer.answered:
+        return []
+    found = [f"no passage mentions {m}" for m in missing_items(answer.question, answer.passages)]
+    wrong = unsupported_numbers(answer.text, answer.question, answer.citations)
+    found += [f"not in the cited passages: {number}" for number in wrong]
+    if reviewer:
+        try:
+            verdict = review(reviewer, answer.question, answer.text, answer.passages).output
+        except LLMError:  # an answer that was not reviewed must not pass as one that was
+            return [*found, "review failed"]
+        if verdict.problem != "none":
+            found.append(f"review: {verdict.problem}")
+    return found
+
+
 class Answerer:
-    def __init__(self, search: Search, llm: LLM, k: int = 8):
-        self.search, self.llm, self.k = search, llm, k
+    """`reviewer` is best a different model from `llm`. A model is lenient with its own answers."""
+
+    def __init__(self, search: Search, llm: LLM, k: int = 8, reviewer: LLM | None = None):
+        self.search, self.llm, self.k, self.reviewer = search, llm, k, reviewer
 
     def ask(self, question: str) -> Answer:
         started = time.perf_counter()
@@ -81,7 +103,7 @@ class Answerer:
         draft = reply.output
         numbers = list(dict.fromkeys(draft.citations))
         valid = [n for n in numbers if 1 <= n <= len(passages)]
-        return Answer(
+        answer = Answer(
             question,
             draft.answer.strip(),
             draft.answered,
@@ -95,3 +117,5 @@ class Answerer:
             search_seconds,
             reply.seconds,
         )
+        answer.problems = problems(answer, self.reviewer)
+        return answer

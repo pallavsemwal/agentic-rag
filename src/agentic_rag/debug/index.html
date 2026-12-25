@@ -184,6 +184,7 @@ function diagnose(t) {
   if (!want) {
     if (!a) return null;
     if (!a.answered) return ["warn", "The model declined: it says the passages do not hold the answer."];
+    if (a.problems?.length) return ["bad", `Not supported: ${a.problems.join("; ")}.`];
     if (!a.supported) return ["bad", "Not supported: the answer has no valid citation."];
     return ["good", "Answered, with valid citations. Read the cited passages to check it."];
   }
@@ -219,7 +220,7 @@ function drawTrace(t) {
         a.citations.map(n => h("button", { onclick: () => jump("p" + n) }, `Source ${n}`)),
         a.verdict !== "not applicable" && tag("Verdict: " + a.verdict),
         !a.answered && tag("Declined", "warn"),
-        a.answered && !a.supported && tag("No valid citation", "bad"),
+        a.answered && !a.supported && !a.problems?.length && tag("No valid citation", "bad"),
         a.invalid_citations > 0 && tag(count(a.invalid_citations, "invented citation"), "bad"))),
     t.expected && drawExpected(t),
     drawTerms(t),
