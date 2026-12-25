@@ -20,13 +20,24 @@ class Service:
     key: str = ""  # environment variable that holds the key; empty for local servers
     url: str = ""  # environment variable that overrides base_url
     settings: dict = field(default_factory=dict)
+    per_minute: float = 0  # requests per minute; 0 means no pacing
+    attempts: int = 3
+    timeout: float = 120
 
 
 # Local models run greedily, so that a repeated experiment gives the same answers.
 GREEDY = {"temperature": 0, "seed": 0, "max_tokens": 600}
 PROVIDERS = {
     "openai": Service("https://api.openai.com/v1/", "OPENAI_API_KEY"),
-    "gemini": Service("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
+    # The free tier allows 5 requests a minute, and answers can queue for a minute or fail with
+    # "high demand" for several. GEMINI_PER_MINUTE=0 turns the pacing off on a paid key.
+    "gemini": Service(
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "GEMINI_API_KEY",
+        per_minute=5,
+        attempts=8,
+        timeout=300,
+    ),
     "groq": Service("https://api.groq.com/openai/v1/", "GROQ_API_KEY"),
     "ollama": Service("http://localhost:11434/v1/", url="OLLAMA_URL", settings=GREEDY),
     "local": Service("http://localhost:8080/v1/", url="LOCAL_LLM_URL", settings=GREEDY),
@@ -47,7 +58,7 @@ class Retrying:
             except LLMError as e:
                 if not e.retryable or attempt == self.attempts:
                     raise
-                time.sleep(self.pause * 2 ** (attempt - 1))
+                time.sleep(max(e.wait, self.pause * 2 ** (attempt - 1)))
         raise AssertionError("unreachable")
 
 
@@ -65,6 +76,14 @@ def connect(name: str) -> LLM:
     if service.key and not key:
         raise ValueError(f"{provider} needs the environment variable {service.key}")
     base_url = os.environ.get(service.url, "") if service.url else ""
-    return Retrying(
-        OpenAICompatible(name, model, base_url or service.base_url, key, service.settings)
+    per_minute = float(os.environ.get(f"{provider.upper()}_PER_MINUTE", service.per_minute))
+    llm = OpenAICompatible(
+        name,
+        model,
+        base_url or service.base_url,
+        key,
+        service.settings,
+        service.timeout,
+        per_minute=per_minute,
     )
+    return Retrying(llm, service.attempts)
