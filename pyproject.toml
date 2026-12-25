@@ -35,6 +35,7 @@ rag-answers = "agentic_rag.evaluation.answers:main"
 rag-search = "agentic_rag.evaluation.retrieval:main"
 rag-rescore = "agentic_rag.evaluation.rescore:main"
 rag-neural-job = "agentic_rag.search.job:main"
+rag-experiments = "agentic_rag.evaluation.experiments:main"
 rag-check-questions = "agentic_rag.evaluation.questions:main"
 
 [build-system]
