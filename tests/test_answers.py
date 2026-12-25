@@ -1,4 +1,5 @@
 import json
+import time
 
 import anthropic
 import httpx
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from agentic_rag.api import create_app
 from agentic_rag.evaluation.answers import has_fact, score, summarise
 from agentic_rag.evaluation.questions import Evidence, Question
-from agentic_rag.llm import LLMError, Reply, connect
+from agentic_rag.llm import LLMError, QuotaExhausted, Reply, connect
 from agentic_rag.llm.anthropic import Anthropic
 from agentic_rag.llm.openai_compatible import OpenAICompatible
 from agentic_rag.llm.providers import Retrying
@@ -207,3 +208,30 @@ def test_api():
         failed = client.post("/ask", json={"question": "annealed glass factor?"})
         assert failed.status_code == 503 and "internal" not in failed.text
         assert client.post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_daily_quota_is_told_apart_from_the_minute_limit():
+    def limited(quota):
+        body = {"quotaId": quota, "retryDelay": "34s"}
+        return openai(lambda _: httpx.Response(429, text=json.dumps(body, indent=1)))
+
+    with pytest.raises(LLMError) as e:
+        limited("GenerateRequestsPerMinutePerProjectPerModel-FreeTier").generate("s", "u", Value)
+    assert e.value.retryable and e.value.wait == 34
+    with pytest.raises(QuotaExhausted) as e:
+        limited("GenerateRequestsPerDayPerProjectPerModel-FreeTier").generate("s", "u", Value)
+    assert not e.value.retryable
+
+
+def test_pacing_spreads_requests_and_is_not_counted_as_latency():
+    llm = OpenAICompatible(
+        "x:m",
+        "m",
+        "http://llm/v1/",
+        transport=httpx.MockTransport(lambda _: openai_reply('{"value": "a"}')),
+        per_minute=300,
+    )
+    started = time.monotonic()
+    replies = [llm.generate("s", "u", Value) for _ in range(3)]
+    assert time.monotonic() - started >= 0.4
+    assert replies[-1].seconds < 0.15

@@ -1,12 +1,17 @@
 """Any service that speaks the OpenAI chat completions format, hosted or local."""
 
 import json
+import re
 import time
 
 import httpx
 from pydantic import ValidationError
 
-from .base import LLMError, Reply, T, strict_schema
+from .base import LLMError, QuotaExhausted, Reply, T, strict_schema
+
+# Gemini names the quota and the pause inside the error body rather than in headers.
+PER_DAY = re.compile(r'"quotaId":\s*"[^"]*PerDay')
+RETRY_DELAY = re.compile(r'"retryDelay":\s*"([\d.]+)s"')
 
 
 class OpenAICompatible:
@@ -18,9 +23,12 @@ class OpenAICompatible:
         api_key: str = "",
         settings: dict | None = None,
         timeout: float = 120,
+        per_minute: float = 0,
         transport: httpx.BaseTransport | None = None,
     ):
         self.name, self.model, self.settings = name, model, settings or {}
+        self.gap = 60 / per_minute if per_minute else 0
+        self.next_start = 0.0
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.http = httpx.Client(
             base_url=base_url, headers=headers, timeout=timeout, transport=transport
@@ -43,15 +51,23 @@ class OpenAICompatible:
             },
             **self.settings,
         }
+        # Pacing happens before the clock starts, so it does not count as model latency.
+        time.sleep(max(0, self.next_start - time.monotonic()))
+        self.next_start = time.monotonic() + self.gap
         started = time.perf_counter()
         try:
             response = self.http.post("chat/completions", json=request)
         except httpx.TransportError as e:
             raise LLMError(f"{self.name}: {type(e).__name__}", retryable=True) from e
         if response.is_error:
-            retry = response.status_code == 429 or response.status_code >= 500
+            message = f"{self.name}: HTTP {response.status_code} {response.text[:300]}"
+            if response.status_code == 429 and PER_DAY.search(response.text):
+                raise QuotaExhausted(message)
+            delay = RETRY_DELAY.search(response.text)
             raise LLMError(
-                f"{self.name}: HTTP {response.status_code} {response.text[:300]}", retryable=retry
+                message,
+                retryable=response.status_code == 429 or response.status_code >= 500,
+                wait=float(delay[1]) if delay else 0,
             )
         try:
             body = response.json()

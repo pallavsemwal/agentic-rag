@@ -16,9 +16,14 @@ T = TypeVar("T", bound=BaseModel)
 class LLMError(RuntimeError):
     """The provider gave no usable answer. `retryable` says whether asking again could help."""
 
-    def __init__(self, message: str, retryable: bool = False):
+    def __init__(self, message: str, retryable: bool = False, wait: float = 0):
         super().__init__(message)
         self.retryable = retryable
+        self.wait = wait  # seconds the provider asked for before the next try
+
+
+class QuotaExhausted(LLMError):
+    """The daily allowance is used up, so every further question today would fail as well."""
 
 
 @dataclass
