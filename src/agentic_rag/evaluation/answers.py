@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..llm import LLMError, connect
+from ..llm import LLMError, QuotaExhausted, connect
 from ..rag.answer import Answer, Answerer
 from ..rag.hybrid import SavedSearch
 from ..rag.passages import KeywordSearch, Passage, load
@@ -141,6 +141,9 @@ def main() -> None:
         help="give the model exactly the passages that hold the evidence, to test it alone",
     )
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--resume", action="store_true", help="keep the answers in --out and ask only the rest"
+    )
     args = parser.parse_args()
 
     questions = [
@@ -157,9 +160,19 @@ def main() -> None:
         by_document[p.doc_id].append(p)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    rows = []
+    rows, done = [], {}
+    if args.resume and args.out.exists():
+        kept = [json.loads(line) for line in args.out.read_text(encoding="utf-8").splitlines()]
+        done = {r["id"]: r for r in kept if "error" not in r}
+    stopped = None
     with args.out.open("w", encoding="utf-8") as f:
+        # Written back first, so that killing this run cannot lose an answer already paid for.
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in done.values())
+        f.flush()
         for q in questions:
+            if q.id in done:
+                rows.append(done[q.id])
+                continue
             started = time.perf_counter()
             try:
                 if args.perfect_search:
@@ -172,12 +185,21 @@ def main() -> None:
                 else:
                     answer = answerer.ask(q.question)
                 rows.append(score(q, answer))
+            except QuotaExhausted as e:
+                stopped = e
+                break
             except LLMError as e:
                 rows.append({"id": q.id, "type": q.type, "error": str(e)})
             f.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
             f.flush()
             state = rows[-1].get("correct", "error")
             print(f"{q.id}: {state} ({time.perf_counter() - started:.0f} s)", flush=True)
+    if stopped:
+        kept = len({r["id"] for r in rows} | set(done))
+        raise SystemExit(f"{kept} answers kept; run again with --resume. {stopped}")
+    if done:  # back into question order
+        lines = (json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+        args.out.write_text("".join(lines), encoding="utf-8")
     summary = summarise(rows)
     params = {
         "model": args.model,
