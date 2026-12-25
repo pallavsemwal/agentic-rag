@@ -18,8 +18,8 @@ def test_the_question_file_is_well_formed():
 
 def test_problems_catch_a_wrong_page_and_a_missing_verdict():
     pages = {"a": {1: "The limit is 3 mmHg.", 2: "Nothing"}}
-    wrong_page = Question("q1", "lookup", "?", "!", [Evidence("a", 2, "3 mmHg")])
-    no_verdict = Question("q2", "compliance", "?", "!", [Evidence("a", 1, "3 mmHg")])
+    wrong_page = Question("q1", "lookup", "?", "!", [Evidence("a", 2, "3 mmHg")], facts=[["3"]])
+    no_verdict = Question("q2", "compliance", "?", "!", [Evidence("a", 1, "3 mmHg")], facts=[["3"]])
     assert len(problems([wrong_page, no_verdict], pages)) == 2
 
 

@@ -32,6 +32,8 @@ class Question:
     from_table: bool = False
     conflict: bool = False  # the sources disagree, and a good answer says so
     outdated: list[str] = field(default_factory=list)  # superseded documents that mislead
+    # What a right answer must contain: every group, in any one of its wordings, lower case.
+    facts: list[list[str]] = field(default_factory=list)
     near: str = ""  # unanswerable only: what the corpus does cover
 
 
@@ -61,6 +63,8 @@ def problems(questions: Iterable[Question], pages: dict[str, dict[int, str]]) ->
             found.append(f"{q.id}: unknown type {q.type}")
         if (q.type == "unanswerable") == bool(q.evidence):
             found.append(f"{q.id}: evidence does not fit the type")
+        if (q.type == "unanswerable") == bool(q.facts):
+            found.append(f"{q.id}: facts do not fit the type")
         if (q.type == "compliance") != (q.verdict in VERDICTS):
             found.append(f"{q.id}: verdict does not fit the type")
         if q.type == "multi-document" and len({e.doc_id for e in q.evidence}) < 2:

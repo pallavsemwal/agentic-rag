@@ -1,0 +1,27 @@
+# The API with a local model:        docker compose --profile local up --build
+# The API with a hosted model:       RAG_MODEL=anthropic:claude-opus-5-6 docker compose up --build
+# The corpus is read from data/ingest/slice-1000, which `make corpus` builds.
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      RAG_MODEL: ${RAG_MODEL:-local:qwen3-4b}
+      RAG_PASSAGES: ${RAG_PASSAGES:-8}
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-http://llm:8080/v1/}
+      ANTHROPIC_API_KEY:
+      OPENAI_API_KEY:
+      GEMINI_API_KEY:
+      GROQ_API_KEY:
+    volumes: ["./data/ingest:/app/data/ingest:ro"]
+    healthcheck:
+      test: [CMD, /app/.venv/bin/python, -c, "import httpx; httpx.get('http://localhost:8000/health').raise_for_status()"]
+      interval: 10s
+      start_period: 90s
+  llm:
+    profiles: [local]
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:51eedc876589a6ac3f0d99b62aa37a538250801c3045e9fdf344cd3c3bdd63fe
+    command: >-
+      -m /models/Qwen3-4B-Q4_0.gguf -a qwen3-4b -c 16384 -np 1 --jinja --reasoning-budget 0
+      --host 0.0.0.0 --port 8080
+    volumes: ["./data/models:/models:ro"]
