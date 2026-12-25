@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from agentic_rag.api import create_app
 from agentic_rag.evaluation.answers import has_fact, score, summarise
 from agentic_rag.evaluation.questions import Evidence, Question
+from agentic_rag.evaluation.rescore import rescore
 from agentic_rag.llm import LLMError, Reply, connect
 from agentic_rag.llm.anthropic import Anthropic
 from agentic_rag.llm.openai_compatible import OpenAICompatible
@@ -207,3 +208,12 @@ def test_api():
         failed = client.post("/ask", json={"question": "annealed glass factor?"})
         assert failed.status_code == 503 and "internal" not in failed.text
         assert client.post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_rescoring_a_saved_answer_follows_the_new_facts():
+    old = Question("q", "lookup", "?", "3.0", [Evidence("d", 1, "3.0")], facts=[["9"]])
+    row = score(old, ask(draft([1]))[0])
+    assert not row["correct"]
+    new = Question("q", "lookup", "?", "3.0", [Evidence("d", 1, "3.0")], facts=[["3.0"]])
+    again = rescore(row, new, {p.chunk_id: p for p in (GLASS, PAINT)})
+    assert again["correct"] and again["cited"] == row["cited"]

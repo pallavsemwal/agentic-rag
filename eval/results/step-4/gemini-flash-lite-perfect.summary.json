@@ -1,0 +1,48 @@
+{
+ "model": "gemini:gemini-3.5-flash-lite",
+ "search": "perfect",
+ "k": 8,
+ "passages": 71786,
+ "questions": 52,
+ "errors": 0,
+ "correct_answerable": 0.9231,
+ "evidence_found": 1.0,
+ "evidence_cited": 0.9038,
+ "correct_with_all_evidence": 0.9231,
+ "questions_with_all_evidence": 52,
+ "answered_without_evidence": null,
+ "questions_without_evidence": 0,
+ "declined_unanswerable": null,
+ "verdict_right": 0.875,
+ "answers_without_citation": 1,
+ "input_tokens_mean": 643.6923,
+ "output_tokens_mean": 88.5962,
+ "seconds_p50": 0.88,
+ "seconds_p95": 4.44,
+ "by_type": {
+  "lookup": {
+   "correct": 1.0,
+   "evidence_found": 1.0
+  },
+  "rewording": {
+   "correct": 1.0,
+   "evidence_found": 1.0
+  },
+  "multi-document": {
+   "correct": 0.9,
+   "evidence_found": 1.0
+  },
+  "revision": {
+   "correct": 0.75,
+   "evidence_found": 1.0
+  },
+  "compliance": {
+   "correct": 0.875,
+   "evidence_found": 1.0
+  },
+  "unanswerable": {
+   "correct": null,
+   "evidence_found": null
+  }
+ }
+}

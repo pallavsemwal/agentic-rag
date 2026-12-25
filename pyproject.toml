@@ -32,6 +32,7 @@ rag-eval = "agentic_rag.evaluation.cli:main"
 rag-ingest = "agentic_rag.ingest.cli:main"
 rag-answers = "agentic_rag.evaluation.answers:main"
 rag-search = "agentic_rag.evaluation.retrieval:main"
+rag-rescore = "agentic_rag.evaluation.rescore:main"
 rag-check-questions = "agentic_rag.evaluation.questions:main"
 
 [build-system]
