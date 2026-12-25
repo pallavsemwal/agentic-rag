@@ -143,6 +143,8 @@ and its recall must be measured again there, because recall falls as an index gr
 
 ## Limits
 
+- Reading in step 6 found four of Qwen's answers that the rules accept but that are wrong or
+  contradict themselves. Its 75% is an upper bound, and 67% is closer.
 - The setup was chosen on the same 60 questions that measure it, so 81% to 83% is somewhat
   optimistic. The locked test questions in the plan do not exist yet.
 - Many setups were compared, and the best of many looks better than it is. Choices that only our

@@ -13,24 +13,7 @@ from pathlib import Path
 from ..llm import connect
 from ..rag.hybrid import SavedSearch
 from ..rag.passages import load
-from ..rag.summary import RULES, Cited, Summariser, Summary, numbered
-
-SINGLE = f"""\
-You write a summary on a topic from passages of several NASA documents.
-
-{RULES.format(source="passages")}
-- Write 3 to 6 points. Where documents agree, join them in one point and cite all of them.
-- Where documents differ, say so in one point that names both."""
-
-
-class SinglePrompt(Summariser):
-    def summarise(self, topic: str) -> Summary:
-        passages = [p for group in self.groups(topic) for p in group]
-        summary = Summary(topic, [], passages=passages)
-        user = f"Topic: {topic}\n\nPassages:\n\n{numbered(passages)}"
-        for text, cited in self._points(summary, SINGLE, user, passages):
-            self.add(summary, Cited(text, cited))
-        return summary
+from ..rag.summary import SinglePrompt, Summariser, Summary
 
 
 def row(way: str, model: str, s: Summary) -> dict:

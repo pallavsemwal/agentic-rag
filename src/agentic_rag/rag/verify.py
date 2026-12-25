@@ -3,6 +3,9 @@
 `ClaimChecker` reads one sentence of the answer and one passage at a time (MiniCheck).
 `SpanChecker` reads the question, all passages and the answer together and marks the unsupported
 words (LettuceDetect). Both return the probability that the text is supported, from 0 to 1.
+
+Neither is used to answer questions: step 6 found them near chance on our real errors. They stay
+here so that rag-checks can repeat that test.
 """
 
 import re

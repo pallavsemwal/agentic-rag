@@ -41,6 +41,14 @@ You write a summary on a topic from notes that were taken from several NASA docu
 - Where documents differ, say so in one point that names both."""
 
 
+SINGLE = f"""\
+You write a summary on a topic from passages of several NASA documents.
+
+{RULES.format(source="passages")}
+- Write 3 to 6 points. Where documents agree, join them in one point and cite all of them.
+- Where documents differ, say so in one point that names both."""
+
+
 class Point(BaseModel):
     citations: list[int] = Field(description="Numbers of the sources that support the point")
     text: str
@@ -147,4 +155,17 @@ class Summariser:
         for text, cited in merged:
             passages = list({p.chunk_id: p for n in cited for p in n.passages}.values())
             self.add(summary, Cited(text, passages))
+        return summary
+
+
+class SinglePrompt(Summariser):
+    """All passages in one prompt. As good as notes on 6 topics with a seventh of the calls, so use
+    this one unless the passages do not fit."""
+
+    def summarise(self, topic: str) -> Summary:
+        passages = [p for group in self.groups(topic) for p in group]
+        summary = Summary(topic, [], passages=passages)
+        user = f"Topic: {topic}\n\nPassages:\n\n{numbered(passages)}"
+        for text, cited in self._points(summary, SINGLE, user, passages):
+            self.add(summary, Cited(text, cited))
         return summary

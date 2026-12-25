@@ -1,7 +1,7 @@
-from agentic_rag.evaluation.summaries import SinglePrompt, row
+from agentic_rag.evaluation.summaries import row
 from agentic_rag.llm import Reply
 from agentic_rag.rag.passages import Passage
-from agentic_rag.rag.summary import MERGE, Point, Points, Summariser, spread
+from agentic_rag.rag.summary import MERGE, Point, Points, SinglePrompt, Summariser, spread
 
 
 def passage(doc_id: str, n: int, text: str) -> Passage:
