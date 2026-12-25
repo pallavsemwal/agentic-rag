@@ -14,12 +14,15 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class LLMError(RuntimeError):
-    """The provider gave no usable answer. `retryable` says whether asking again could help."""
+    """The provider gave no usable answer. `retryable` says whether asking again could help.
 
-    def __init__(self, message: str, retryable: bool = False, wait: float = 0):
+    `raw` is the text the model did return, if any, for debugging. `wait` is how many seconds
+    the provider asked for before the next try.
+    """
+
+    def __init__(self, message: str, retryable: bool = False, raw: str = "", wait: float = 0):
         super().__init__(message)
-        self.retryable = retryable
-        self.wait = wait  # seconds the provider asked for before the next try
+        self.retryable, self.raw, self.wait = retryable, raw, wait
 
 
 class QuotaExhausted(LLMError):

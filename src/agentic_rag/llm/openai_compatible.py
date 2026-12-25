@@ -62,11 +62,12 @@ class OpenAICompatible:
         if response.is_error:
             message = f"{self.name}: HTTP {response.status_code} {response.text[:300]}"
             if response.status_code == 429 and PER_DAY.search(response.text):
-                raise QuotaExhausted(message)
+                raise QuotaExhausted(message, raw=response.text)
             delay = RETRY_DELAY.search(response.text)
             raise LLMError(
                 message,
                 retryable=response.status_code == 429 or response.status_code >= 500,
+                raw=response.text,
                 wait=float(delay[1]) if delay else 0,
             )
         try:
@@ -76,11 +77,11 @@ class OpenAICompatible:
         except (json.JSONDecodeError, KeyError, IndexError) as e:
             raise LLMError(f"{self.name}: unexpected response format") from e
         if choice.get("finish_reason") != "stop":
-            raise LLMError(f"{self.name}: stopped with {choice.get('finish_reason')}")
+            raise LLMError(f"{self.name}: stopped with {choice.get('finish_reason')}", raw=text)
         try:
             output = schema.model_validate_json(text)
         except ValidationError as e:
-            raise LLMError(f"{self.name}: answer does not fit the schema", retryable=True) from e
+            raise LLMError(f"{self.name}: answer does not fit the schema", True, text) from e
         usage = body.get("usage") or {}
         return Reply(
             output,

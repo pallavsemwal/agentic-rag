@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 parse = ["docling>=2.100"]
+neural = ["torch", "transformers>=5"]
 eval = ["mlflow>=3", "pyarrow"]
 dev = [
     "bm25s>=0.3.17",
@@ -29,9 +30,13 @@ dev = [
 [project.scripts]
 rag-corpus = "agentic_rag.corpus.cli:main"
 rag-eval = "agentic_rag.evaluation.cli:main"
+rag-debug = "agentic_rag.debug.app:main"
 rag-ingest = "agentic_rag.ingest.cli:main"
 rag-answers = "agentic_rag.evaluation.answers:main"
 rag-search = "agentic_rag.evaluation.retrieval:main"
+rag-rescore = "agentic_rag.evaluation.rescore:main"
+rag-neural-job = "agentic_rag.search.job:main"
+rag-experiments = "agentic_rag.evaluation.experiments:main"
 rag-check-questions = "agentic_rag.evaluation.questions:main"
 
 [build-system]

@@ -61,6 +61,10 @@ eval = [
     { name = "mlflow" },
     { name = "pyarrow" },
 ]
+neural = [
+    { name = "torch" },
+    { name = "transformers" },
+]
 parse = [
     { name = "docling" },
 ]
@@ -89,6 +93,10 @@ dev = [
 eval = [
     { name = "mlflow", specifier = ">=3" },
     { name = "pyarrow" },
+]
+neural = [
+    { name = "torch" },
+    { name = "transformers", specifier = ">=5" },
 ]
 parse = [{ name = "docling", specifier = ">=2.100" }]
 

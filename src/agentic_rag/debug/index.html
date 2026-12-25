@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG debugger</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f6; --panel: #fff; --line: #d5dbdf; --ink: #17212b; --dim: #596773;
+  --accent: #0b5cad; --on-accent: #fff; --good: #17693a; --good-bg: #e0f1e6;
+  --bad: #a82a1c; --bad-bg: #fae5e2; --warn: #7d5200; --warn-bg: #faedcf; --mark: #ffe58a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11171c; --panel: #1a2228; --line: #34404a; --ink: #e3e9ed; --dim: #9cabb7;
+    --accent: #79b5f2; --on-accent: #0c1a28; --good: #7fd19b; --good-bg: #1b3726;
+    --bad: #f59a8d; --bad-bg: #432320; --warn: #eac26b; --warn-bg: #3d3115; --mark: #6b5614;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+code, pre, .num { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; margin: 0; }
+nav { display: flex; gap: 4px; }
+#facts { margin-left: auto; color: var(--dim); font-size: 13px; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px 20px 60px; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.main, nav button[aria-current=page] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+nav button { border-color: transparent; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); text-align: left; }
+button.link:hover { text-decoration: underline; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+h3 { font-size: 13px; margin: 14px 0 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.row label { color: var(--dim); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+textarea { width: 100%; resize: vertical; margin-bottom: 10px; }
+#k { width: 64px; } #model { width: 270px; } #history { width: 230px; }
+.row label, .row input, .row select { max-width: 100%; min-width: 0; }
+.dim { color: var(--dim); font-size: 13px; }
+.two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; align-items: start; }
+.docs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .two, .docs { grid-template-columns: minmax(0, 1fr); } }
+.stages { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.stages b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+.good { color: var(--good); background: var(--good-bg); border-color: transparent; }
+.bad { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
+.warn { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
+.verdict { padding: 8px 12px; border-radius: 5px; margin-bottom: 12px; }
+.answer { font-size: 17px; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); padding: 10px; border-radius: 5px; margin: 6px 0; max-height: 480px; overflow: auto; }
+details summary { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; color: var(--dim); font-weight: 500; font-size: 13px; }
+th, td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.passage { border-top: 1px solid var(--line); padding: 10px 0; }
+.passage.target { background: var(--warn-bg); padding: 10px; }
+.passage .head { display: flex; gap: 10px; }
+.passage .rank { font-weight: 600; min-width: 26px; font-variant-numeric: tabular-nums; }
+.passage .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.passage .score { font-variant-numeric: tabular-nums; }
+.text { white-space: pre-wrap; margin: 6px 0; }
+.text.short { max-height: 4.5em; overflow: hidden; }
+.cut { text-align: center; color: var(--dim); font-size: 13px; border-top: 2px dashed var(--dim); padding: 6px 0 2px; margin-top: 6px; }
+mark { background: var(--mark); color: inherit; border-radius: 2px; }
+.docs > :first-child { position: sticky; top: 10px; }
+@media (max-width: 1000px) { .docs > :first-child { position: static; } .list { max-height: 30vh !important; } }
+.list { max-height: 70vh; overflow: auto; margin-top: 10px; }
+.list button { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; padding: 8px 4px; overflow-wrap: anywhere; }
+.list button[aria-current=true] { background: var(--bg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>RAG debugger</h1>
+  <nav id="nav">
+    <button data-view="ask">Ask</button>
+    <button data-view="tests">Test questions</button>
+    <button data-view="docs">Documents</button>
+  </nav>
+  <span id="facts">Loading…</span>
+</header>
+<main>
+  <section class="panel" id="settings">
+    <form id="form">
+      <textarea id="question" rows="2" aria-label="Question" placeholder="Ask something about the NASA documents" minlength="3" maxlength="2000" required></textarea>
+      <div class="row">
+        <button class="main" id="go">Ask</button>
+        <button type="button" id="searchOnly" title="Shows retrieval without calling the model">Search only</button>
+        <label>Model <input id="model" list="models" spellcheck="false"><datalist id="models"></datalist></label>
+        <button type="button" id="check">Check model</button>
+        <label>Passages sent <input id="k" type="number" min="1" max="50"></label>
+        <label>Earlier <select id="history"><option value="">None yet</option></select></label>
+      </div>
+      <div id="note" class="dim" role="status"></div>
+    </form>
+  </section>
+  <section id="ask"></section>
+  <section id="tests" hidden></section>
+  <section id="docs" hidden></section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+/** Build an element. Text always goes in as text, so document contents can never become markup. */
+function h(tag, props, ...children) {
+  const [name, ...classes] = tag.split(".");
+  const el = document.createElement(name);
+  if (classes.length) el.className = classes.join(" ");
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (key in el) el[key] = value;
+    else el.setAttribute(key, value);
+  }
+  el.append(...children.flat(9).filter(c => c != null && c !== false && c !== ""));
+  return el;
+}
+async function api(path, body) {
+  let response;
+  try {
+    response = await fetch("api/" + path, body && {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  } catch { throw new Error("The debugger is not running. Start it again, then reload."); }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data && data.detail;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (HTTP ${response.status})`);
+  }
+  return data;
+}
+const time = s => s < 1 ? `${(s * 1000).toFixed(s < .01 ? 1 : 0)} ms` : `${s.toFixed(1)} s`;
+const count = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const tag = (text, kind = "") => h("span.tag" + (kind && "." + kind), null, text);
+const pages = p => p.first_page === p.last_page ? `page ${p.first_page}` : `pages ${p.first_page}–${p.last_page}`;
+const link = (url, page, text) => /^https?:/.test(url || "")
+  ? h("a", { href: url + (page ? "#page=" + page : ""), target: "_blank", rel: "noreferrer" }, text) : null;
+
+const state = { view: "ask", questionId: "", questions: null, documents: null, runs: [], session: {}, stop: false };
+
+/* Ask */
+
+function say(text) { $("note").textContent = text; }
+const settings = () => ({ model: $("model").value.trim(), k: Math.min(50, Math.max(1, Number($("k").value) || 8)) });
+
+async function ask(generate) {
+  const question = $("question").value.trim();
+  if (question.length < 3) { say("Type a question first."); return; }
+  $("go").disabled = $("searchOnly").disabled = true;
+  say(generate ? "Searching, then waiting for the model…" : "Searching…");
+  try {
+    const trace = await api("ask", { question, question_id: state.questionId, generate, ...settings() });
+    remember(trace);
+    say("");
+    show("ask");
+    drawTrace(trace);
+  } catch (e) { say(e.message); }
+  $("go").disabled = $("searchOnly").disabled = false;
+}
+
+function remember(trace) {
+  if (trace.question_id && trace.call) state.session[trace.question_id] = trace;
+  state.history = [trace, ...(state.history || [])].slice(0, 100);
+  $("history").replaceChildren(h("option", { value: "" }, "Choose…"), ...state.history.map(t =>
+    h("option", { value: t.id }, `${t.call || t.error ? "" : "(search) "}${t.question.slice(0, 70)}`)));
+}
+
+/** What went wrong, and in which stage. Only test questions can be judged this way. */
+function diagnose(t) {
+  const want = t.expected, a = t.answer, s = t.score;
+  if (t.error) return ["bad", `The model call failed. ${t.error}`];
+  if (!want) {
+    if (!a) return null;
+    if (!a.answered) return ["warn", "The model declined: it says the passages do not hold the answer."];
+    if (!a.supported) return ["bad", "Not supported: the answer has no valid citation."];
+    return ["good", "Answered, with valid citations. Read the cited passages to check it."];
+  }
+  if (want.type === "unanswerable") {
+    if (!a) return ["warn", "The documents do not hold this answer. The model should decline."];
+    return a.answered ? ["bad", "Wrong: the documents do not hold this answer, so the model should have declined."]
+      : ["good", "Correct: the documents do not hold this answer, and the model declined."];
+  }
+  const lost = want.evidence.filter(e => !e.chunks.length);
+  const missed = want.evidence.filter(e => e.chunks.length && !(e.rank && e.rank <= t.k));
+  const total = want.evidence.length;
+  let search = "";
+  if (lost.length) search = `Chunking: ${count(lost.length, "evidence quote")} of ${total} is in no single passage.`;
+  else if (missed.length) search = `Search: ${missed.length} of ${total} evidence passages missed the top ${t.k} (${missed.map(e => e.rank ? "rank " + e.rank : "no shared words").join(", ")}).`;
+  if (!s) return search ? ["bad", search] : ["good", `Search found all the evidence in the top ${t.k}.`];
+  if (s.correct) return search ? ["warn", `Marked correct, but without all the evidence. ${search}`]
+    : ["good", "Marked correct: search found the evidence and the key facts are in the answer."];
+  if (search) return ["bad", `Wrong. ${search}`];
+  const why = !a.answered ? "declined to answer" : !s.facts_right ? "left out or changed a key fact" : `gave the verdict “${a.verdict}” instead of “${want.verdict}”`;
+  return ["bad", `Wrong. Model: it was given all the evidence but ${why}.`];
+}
+
+function drawTrace(t) {
+  const a = t.answer, verdict = diagnose(t);
+  const attempts = t.call ? t.call.attempts : [];
+  const waited = attempts.reduce((sum, x) => sum + x.seconds, 0);
+  const stage = (name, value, note) => h("div", null, h("span.dim", null, name), h("b", null, value), h("span.dim", null, note));
+  const left = [
+    a && h("section.panel", null,
+      h("h2", null, "Answer"),
+      h("p.answer", null, a.text),
+      h("div.row", null,
+        a.citations.map(n => h("button", { onclick: () => jump("p" + n) }, `Source ${n}`)),
+        a.verdict !== "not applicable" && tag("Verdict: " + a.verdict),
+        !a.answered && tag("Declined", "warn"),
+        a.answered && !a.supported && tag("No valid citation", "bad"),
+        a.invalid_citations > 0 && tag(count(a.invalid_citations, "invented citation"), "bad"))),
+    t.expected && drawExpected(t),
+    drawTerms(t),
+    t.call && h("section.panel", null,
+      h("h2", null, "Model call"),
+      h("p.dim", null, `Asked ${t.model}` + (a ? `, answered by ${a.model}` : "")),
+      attempts.map((x, i) => h("details", { open: i === attempts.length - 1 },
+        h("summary", null, `Attempt ${i + 1}: ${x.error ? "failed" : "ok"}, ${time(x.seconds)}`),
+        x.error && h("pre", null, x.error),
+        x.raw ? h("pre", null, x.raw) : h("p.dim", null, "The model returned no text."))),
+      h("details", null, h("summary", null, "Exact system prompt"), h("pre", null, t.call.system)),
+      h("details", null, h("summary", null, `Exact user prompt (${count(t.call.user.length, "character")})`), h("pre", null, t.call.user))),
+    h("button", { onclick: () => save(t) }, "Download this trace"),
+  ];
+  $("ask").replaceChildren(
+    verdict ? h("div.verdict." + verdict[0], { role: "status" }, verdict[1]) : "",
+    h("section.panel.stages", null,
+      stage("Search", time(t.search_seconds), `${t.search}, best ${t.passages.length} shown`),
+      stage("Sent to model", String(t.passages.filter(p => p.sent).length), "passages"),
+      t.call && stage("Model", time(waited), count(attempts.length, "attempt")),
+      a && stage("Tokens in", a.input_tokens.toLocaleString(), "prompt"),
+      a && stage("Tokens out", a.output_tokens.toLocaleString(), "answer"),
+      t.call && stage("Total", time(t.search_seconds + waited), "without retry pauses")),
+    h("div.two", null, h("div", null, left), drawPassages(t)));
+}
+
+function drawExpected(t) {
+  const want = t.expected, s = t.score;
+  const check = (label, ok) => h("tr", null, h("td", null, label), h("td", null, ok ? tag("Yes", "good") : tag("No", "bad")));
+  return h("section.panel", null,
+    h("h2", null, `Expected answer (${t.question_id})`),
+    h("p", null, want.answer, " ", want.verdict && tag("Verdict: " + want.verdict)),
+    want.evidence.length > 0 && h("div.scroll", null, h("table", null,
+      h("tr", null, h("th", null, "Evidence"), h("th.n", null, "Search rank")),
+      want.evidence.map(e => h("tr", null,
+        h("td", null, h("button.link", { onclick: () => openDocument(e.doc_id, e.chunks[0]) }, `${e.document}, page ${e.page}`), h("div.dim", null, `“${e.quote}”`)),
+        h("td.n", null, e.rank ? tag(e.rank.toLocaleString(), e.rank <= t.k ? "good" : "bad") : tag(e.chunks.length ? "No match" : "Not in a passage", "bad")))))),
+    s && h("table", null,
+      want.facts.length > 0 && check("Key facts are in the answer", s.facts_right),
+      want.verdict && check("Verdict is right", s.verdict_right),
+      want.evidence.length > 0 && check("All evidence is cited", s.evidence_cited === 1),
+      check("Marked correct", s.correct)),
+    s && want.facts.length > 0 && h("p.dim", null, "Key facts, any wording in each group: " + want.facts.map(g => g.join(" / ")).join("; ") + ". The rules cannot see a wrong statement beside the right value."));
+}
+
+function drawTerms(t) {
+  return h("section.panel", null,
+    h("h2", null, "What search looked for"),
+    h("div.scroll", null, h("table", null,
+      h("tr", null, h("th", null, "Term after stemming"), h("th.n", null, "Passages with it"), h("th.n", null, "Weight (IDF)")),
+      t.terms.map(x => h("tr", null, h("td", null, h("code", null, x.term), x.count > 1 && ` ×${x.count}`),
+        h("td.n", null, x.passages ? x.passages.toLocaleString() : tag("Not in any", "warn")),
+        h("td.n", null, x.passages ? x.idf.toFixed(2) : ""))))),
+    !t.terms.length && h("p", null, "Nothing. Every word was too common to search for."));
+}
+
+function drawPassages(t) {
+  const cited = new Set(t.answer ? t.answer.citations : []);
+  const items = [];
+  t.passages.forEach((p, i) => {
+    if (i > 0 && !p.sent && t.passages[i - 1].sent) items.push(h("div.cut", null, "The model did not see the passages below"));
+    const marks = [cited.has(p.rank) && tag("Cited", "good"), p.evidence && tag("Holds the evidence", "good")];
+    items.push(drawPassage(p, marks, `p${p.rank}`));
+  });
+  return h("section.panel", null, h("h2", null, "Passages found"),
+    items.length ? items : h("p", null, "No passage shares a word with this question."));
+}
+
+function drawPassage(p, marks, id) {
+  const text = h("div.text.short", null, (p.pieces || [[p.text, false]]).map(([s, hit]) => hit ? h("mark", null, s) : s));
+  const more = h("button.link", { onclick: () => { more.textContent = text.classList.toggle("short") ? "Show all" : "Show less"; } }, "Show all");
+  return h("div.passage", { id },
+    h("div.head", null,
+      p.rank && h("span.rank", null, p.rank),
+      h("div.body", null,
+        p.rank && h("div", null, h("strong", null, p.document)),
+        h("div.dim", null, [...p.path, pages(p)].join(" › ")),
+        h("div.row", null, marks, p.kind !== "text" && tag(p.kind), p.superseded && tag("Superseded", "warn")),
+        text,
+        h("div.row", null, p.text.length > 240 ? more : (text.classList.remove("short"), null),
+          p.rank && h("button.link", { onclick: () => openDocument(p.doc_id, p.chunk_id) }, "See in document"),
+          link(p.url, p.first_page, "Open PDF"),
+          h("span.dim", null, `${p.chunk_id}, ${p.tokens ?? "?"} tokens`)),
+        p.terms && h("details", null, h("summary.dim", null, "Why this score"),
+          h("table", null, Object.entries(p.terms).map(([term, v]) =>
+            h("tr", null, h("td", null, h("code", null, term)), h("td.n", null, v.toFixed(2))))))),
+      p.score != null && h("span.score", { title: "BM25 score" }, p.score.toFixed(2))));
+}
+
+function jump(id) { const el = $(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+function save(t) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(t, null, 1)], { type: "application/json" }));
+  h("a", { href: url, download: `trace-${t.id}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* Test questions */
+
+const filters = { type: "", run: "session", wrong: false };
+
+async function openTests() {
+  if (!state.questions) {
+    $("tests").replaceChildren(h("p", null, "Ranking the evidence for every question…"));
+    [state.questions, state.runs] = await Promise.all([api("questions"), api("runs")]);
+  }
+  drawTests();
+}
+
+/** One shape for a result, whether it came from this page or from a rag-answers file. */
+function resultOf(id) {
+  if (filters.run === "session") {
+    const t = state.session[id];
+    return t && { correct: t.score?.correct, answer: t.answer?.text, error: t.error, trace: t };
+  }
+  return state.runs.find(r => r.name === filters.run)?.rows.find(r => r.id === id);
+}
+
+function drawTests() {
+  const k = settings().k, all = state.questions;
+  if (!all.length) { $("tests").replaceChildren(h("p", null, "No question file was found. Start rag-debug from the repository folder.")); return; }
+  const found = q => q.evidence.filter(e => e.rank && e.rank <= k).length / q.evidence.length;
+  const typed = all.filter(q => !filters.type || q.type === filters.type);
+  const known = typed.filter(q => q.evidence.length);
+  const results = typed.map(q => resultOf(q.id)).filter(Boolean);
+  const shown = typed.filter(q => !filters.wrong || (resultOf(q.id) && !resultOf(q.id).correct));
+  const share = known.reduce((sum, q) => sum + found(q), 0) / (known.length || 1);
+  const run = state.runs.find(r => r.name === filters.run);
+  const choose = (key, label, options) => h("label", null, label, h("select", {
+    onchange: e => { filters[key] = e.target.value; drawTests(); } },
+    options.map(([v, text]) => h("option", { value: v, selected: filters[key] === v }, text))));
+  $("tests").replaceChildren(
+    h("section.panel", null,
+      h("div.stages", null,
+        h("div", null, h("span.dim", null, `Evidence found in top ${k}`), h("b", null, known.length ? (100 * share).toFixed(1) + "%" : "None exists"), h("span.dim", null, `search alone, ${known.length} questions`)),
+        h("div", null, h("span.dim", null, "Marked correct"), h("b", null, results.length ? `${results.filter(r => r.correct).length} of ${results.length}` : "Not run"), h("span.dim", null, filters.run === "session" ? "run from this page" : filters.run)),
+        h("div", null, h("span.dim", null, "Failed calls"), h("b", null, results.filter(r => r.error).length), h("span.dim", null, "no answer came back"))),
+      h("div.row", { style: "margin-top:12px" },
+        choose("type", "Type", [["", "All"], ...[...new Set(all.map(q => q.type))].map(t => [t, t])]),
+        choose("run", "Results from", [["session", "This page"], ...state.runs.map(r => [r.name, r.name])]),
+        h("label", null, h("input", { type: "checkbox", checked: filters.wrong, onchange: e => { filters.wrong = e.target.checked; drawTests(); } }), "Only wrong or failed"),
+        state.running
+          ? h("button", { onclick: () => { state.stop = true; } }, `Stop (${state.running})`)
+          : h("button.main", { disabled: !shown.length, onclick: () => runAll(shown) }, `Run ${count(shown.length, "question")} with the model`)),
+      run?.summary && h("details", null, h("summary", null, "Full summary of this run"), h("pre", null, JSON.stringify(run.summary, null, 1)))),
+    h("section.panel.scroll", null, h("table", null,
+      h("tr", null, ["Question", "Evidence rank", "Result", "Answer given"].map(x => h("th", null, x))),
+      shown.map(q => {
+        const r = resultOf(q.id);
+        return h("tr", null,
+          h("td", null, h("button.link", { onclick: () => openQuestion(q, r) }, q.question), h("div.dim", null, `${q.id}. Expected: ${q.answer}`)),
+          h("td", null, h("div.row", null, q.evidence.length ? q.evidence.map(e => tag(e.rank ? e.rank.toLocaleString() : "None", e.rank && e.rank <= k ? "good" : "bad")) : tag("No evidence exists"))),
+          h("td", null, r ? r.error ? tag("Failed", "bad") : r.correct ? tag("Correct", "good") : tag("Wrong", "bad") : ""),
+          h("td", { style: "min-width:220px" }, r ? r.error || r.answer : ""));
+      })),
+      !shown.length && h("p", null, "No question fits these filters.")));
+}
+
+function openQuestion(q, result) {
+  $("question").value = q.question;
+  state.questionId = q.id;
+  if (result?.trace) { say(""); show("ask"); drawTrace(result.trace); } else ask(false);
+}
+
+async function runAll(questions) {
+  state.stop = false;
+  filters.run = "session";
+  filters.wrong = false;
+  let done = 0, failed = 0;
+  for (const q of questions) {
+    if (state.stop) break;
+    state.running = `${done + 1} of ${questions.length}`;
+    drawTests();
+    try {
+      const trace = await api("ask", { question: q.question, question_id: q.id, generate: true, ...settings() });
+      remember(trace);
+      failed = trace.error ? failed + 1 : 0;
+    } catch (e) { say(e.message); break; }
+    if (failed === 3) { say("Stopped after three failed calls in a row. Open one to see why."); break; }
+    done++;
+  }
+  state.running = "";
+  drawTests();
+}
+
+/* Documents */
+
+const wanted = { text: "", only: "", id: "" };
+
+async function openDocs() {
+  if (!state.documents) state.documents = await api("documents");
+  const only = {
+    "": ["All documents", () => true], empty: ["Has unreadable pages", d => d.empty_pages > 0],
+    none: ["Has no passages", d => !d.chunks], superseded: ["Superseded", d => d.superseded],
+  };
+  const list = h("div.list"), number = h("p.dim");
+  const draw = () => {
+    const words = wanted.text.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = state.documents.filter(d => only[wanted.only][1](d)
+      && words.every(w => `${d.name} ${d.doc_id}`.toLowerCase().includes(w)));
+    number.textContent = count(hits.length, "document") + (hits.length > 200 ? ", first 200 shown" : "");
+    list.replaceChildren(...hits.slice(0, 200).map(d => h("button", { "aria-current": String(d.doc_id === wanted.id), onclick: () => openDocument(d.doc_id) },
+      d.name, h("div.dim", null, `${d.doc_id}, ${count(d.pages, "page")}, ${count(d.chunks, "passage")}`))));
+  };
+  $("docs").replaceChildren(h("div.docs", null,
+    h("section.panel", null,
+      h("div.row", null,
+        h("input", { type: "search", placeholder: "Title or number", "aria-label": "Find a document", value: wanted.text, oninput: e => { wanted.text = e.target.value; draw(); } }),
+        h("select", { "aria-label": "Show", onchange: e => { wanted.only = e.target.value; draw(); } },
+          Object.entries(only).map(([v, [text]]) => h("option", { value: v, selected: wanted.only === v }, text)))),
+      number, list),
+    h("section.panel", { id: "document" }, h("p.dim", null, "Choose a document to see how it was split into passages."))));
+  draw();
+}
+
+async function openDocument(id, chunk) {
+  wanted.id = id;
+  show("docs");
+  try {
+    const [doc] = await Promise.all([api("documents/" + encodeURIComponent(id)), openDocs()]);
+    if (wanted.id !== id) return;
+    const d = doc.record, s = d.standard;
+    const box = h("div");
+    const draw = text => {
+      const hits = doc.chunks.filter(c => c.text.toLowerCase().includes(text.toLowerCase()));
+      const at = Math.max(0, chunk ? hits.findIndex(c => c.chunk_id === chunk) - 5 : 0);
+      box.replaceChildren(h("p.dim", null, count(hits.length, "passage") + (at || hits.length > 150 ? `, showing ${at + 1} to ${Math.min(at + 150, hits.length)}` : "")),
+        at > 0 && h("button", { onclick: () => { chunk = ""; draw(text); } }, "Show from the start") || "",
+        ...hits.slice(at, at + 150).map(c => drawPassage(c, [], c.chunk_id)));
+    };
+    $("document").replaceChildren(
+      h("h2", null, doc.name),
+      h("p", null, `${d.doc_id}, ${d.doc_type}, ${d.date}. Read ${d.pages_read} of ${count(d.pages, "page")}`, d.empty_pages ? `, ${d.empty_pages} with almost no readable text. ` : ". ", link(d.url, 0, "Open PDF")),
+      s ? h("div.row", null, tag(s.current ? "Current revision" : "Not the current revision", s.current ? "good" : "warn"),
+        [["supersedes", "Older revision"], ["superseded_by", "Newer revision"]].map(([key, text]) => s[key] && h("button.link", { onclick: () => openDocument(s[key]) }, text))) : "",
+      h("details", null, h("summary", null, "Everything recorded about it"), h("pre", null, JSON.stringify(d, null, 1))),
+      h("input", { type: "search", placeholder: "Find in its passages", "aria-label": "Find in its passages", oninput: e => { chunk = ""; draw(e.target.value); } }),
+      box);
+    draw("");
+    const target = chunk && $(chunk);
+    if (target) { target.classList.add("target"); target.scrollIntoView({ block: "center" }); }
+  } catch (e) { $("docs").replaceChildren(h("p", null, e.message)); }
+}
+
+/* Start */
+
+function show(view) {
+  state.view = view;
+  for (const name of ["ask", "tests", "docs"]) $(name).hidden = name !== view;
+  $("settings").hidden = view === "docs";
+  document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
+}
+$("nav").addEventListener("click", async e => {
+  const view = e.target.dataset.view;
+  if (!view) return;
+  show(view);
+  try {
+    if (view === "tests") await openTests();
+    if (view === "docs" && !$("document")) await openDocs();
+  } catch (error) { $(view).replaceChildren(h("p", null, error.message)); }
+});
+$("form").addEventListener("submit", e => { e.preventDefault(); ask(true); });
+$("searchOnly").addEventListener("click", () => ask(false));
+$("question").addEventListener("input", () => { state.questionId = ""; });
+$("question").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
+$("k").addEventListener("change", () => { if (state.view === "tests" && state.questions) drawTests(); });
+$("model").addEventListener("change", () => localStorage.setItem("model", $("model").value));
+$("history").addEventListener("change", e => {
+  const t = state.history.find(x => String(x.id) === e.target.value);
+  if (!t) return;
+  $("question").value = t.question;
+  state.questionId = t.question_id;
+  show("ask");
+  drawTrace(t);
+});
+$("check").addEventListener("click", async () => {
+  const [provider, name] = $("model").value.trim().split(/:(.*)/);
+  const known = state.status.providers.find(p => p.name === provider);
+  if (!known) return say(`Write the model as provider:model. Providers: ${state.status.providers.map(p => p.name).join(", ")}.`);
+  if (!known.ready) return say(`${provider} needs ${known.key}. Put it in the .env file and start the debugger again.`);
+  say(`Asking ${provider} which models it has…`);
+  try {
+    const models = await api("models?provider=" + encodeURIComponent(provider));
+    $("models").replaceChildren(...models.map(m => h("option", { value: m })));
+    say(`${provider} answers and lists ${count(models.length, "model")}. ` + (models.includes(`${provider}:${name}`)
+      ? `${name} is one of them.` : `${name || "No model"} is not one of them. Clear the box to choose from the list.`));
+  } catch (e) { say(e.message); }
+});
+(async () => {
+  show("ask");
+  try {
+    const s = state.status = await api("status");
+    $("facts").textContent = `${count(s.documents, "document")}, ${count(s.passages, "passage")}, ${s.search.name} (k1 ${s.search.k1}, b ${s.search.b})`;
+    $("facts").title = s.slice;
+    $("model").value = localStorage.getItem("model") || s.model;
+    $("k").value = s.k;
+    for (const t of (await api("history")).reverse()) remember(t);
+    const missing = s.providers.find(p => p.name === $("model").value.split(":")[0]);
+    if (missing && !missing.ready) say(`${missing.name} needs ${missing.key}. Search works without it.`);
+  } catch (e) { $("facts").textContent = ""; say(e.message); }
+})();
+</script>
+</body>
+</html>

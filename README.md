@@ -3,10 +3,11 @@
 Question answering over NASA technical reports and standards, with cited evidence, revision-aware
 search and requirement checks. Built step by step, with each design choice tested by experiment.
 
-**Status:** steps 1 to 3 are done.
+**Status:** steps 1 to 4 are done.
 
 - [Step 1: corpus check](docs/step-1-corpus-check.md)
 - [Steps 2 and 3: evaluation and ingestion](docs/steps-2-3-evaluation-and-ingestion.md)
+- [Step 4: keyword search with cited answers](docs/step-4-baseline.md)
 
 ## Rebuild the sample corpus
 
@@ -20,6 +21,20 @@ uv run rag-corpus download standards        # safe to stop and run again
 uv run pytest
 ```
 
+## Debug it in the browser
+
+`rag-debug` opens a page on your computer that shows every stage of a question: the search terms,
+each passage with its score, the exact prompt, every model attempt, the answer, timing and tokens.
+For the test questions it also says whether search or the model caused a wrong answer. It listens
+on this computer only.
+
+1. Get the parsed documents: unpack `slice-1000.tar.gz` into `data/ingest/`, or build them as below.
+2. Copy `.env.example` to `.env` and add a key for one provider. Search works without a key.
+3. Run `uv run rag-debug`. On Windows, double-click `start-debugger.cmd`, which also does the
+   unpacking if the file is in your Downloads folder.
+
+Results in `data/runs/` and `eval/results/` appear under Test questions.
+
 ## Build the 1,000-document slice
 
 ```bash
@@ -29,6 +44,12 @@ uv run rag-corpus download ntrs-pairs && uv run rag-corpus download ntrs-mix
 uv run rag-ingest standards ntrs-pairs ntrs-mix                       # about two minutes
 uv run rag-check-questions eval/questions-60.jsonl data/ingest/slice-1000
 ```
+
+## Ask a question
+
+`make up` starts the API and a local Qwen3 4B in Docker. Any provider works through one setting, for
+example `RAG_MODEL=gemini:<model>` with `GEMINI_API_KEY`. See
+[step 4](docs/step-4-baseline.md) for the providers and the baseline scores.
 
 Downloads land in `data/`, which is not committed. The exact files used in step 1, with checksums,
 are listed in `manifests/step-1/` and `manifests/slice-1000/`. The downloader pauses when NASA's API says its limit

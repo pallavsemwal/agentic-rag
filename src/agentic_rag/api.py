@@ -1,6 +1,8 @@
 """HTTP API: POST /ask returns a cited answer, GET /health says whether it is ready.
 
 Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and RAG_PASSAGES.
+Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
+hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
 """
 
 import logging
@@ -13,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from .llm import LLMError, connect
 from .rag.answer import Answerer
+from .rag.hybrid import from_folder
 from .rag.passages import KeywordSearch, load
 
 logger = logging.getLogger("agentic_rag.api")
@@ -45,7 +48,11 @@ class Answered(BaseModel):
 def from_environment() -> Answerer:
     passages = load(Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000")))
     llm = connect(os.environ.get("RAG_MODEL", "local:qwen3-4b"))
-    return Answerer(KeywordSearch(passages), llm, int(os.environ.get("RAG_PASSAGES", "8")))
+    search = KeywordSearch(passages)
+    if vectors := os.environ.get("RAG_VECTORS"):
+        reranker = os.environ.get("RAG_RERANKER", "bge-reranker-v2-m3")
+        search = from_folder(passages, Path(vectors), reranker)
+    return Answerer(search, llm, int(os.environ.get("RAG_PASSAGES", "8")))
 
 
 def create_app(build=from_environment) -> FastAPI:

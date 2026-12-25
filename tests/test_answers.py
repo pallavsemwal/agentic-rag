@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from agentic_rag.api import create_app
 from agentic_rag.evaluation.answers import has_fact, score, summarise
 from agentic_rag.evaluation.questions import Evidence, Question
+from agentic_rag.evaluation.rescore import rescore
 from agentic_rag.llm import LLMError, QuotaExhausted, Reply, connect
 from agentic_rag.llm.anthropic import Anthropic
 from agentic_rag.llm.openai_compatible import OpenAICompatible
@@ -235,3 +236,12 @@ def test_pacing_spreads_requests_and_is_not_counted_as_latency():
     replies = [llm.generate("s", "u", Value) for _ in range(3)]
     assert time.monotonic() - started >= 0.4
     assert replies[-1].seconds < 0.15
+
+
+def test_rescoring_a_saved_answer_follows_the_new_facts():
+    old = Question("q", "lookup", "?", "3.0", [Evidence("d", 1, "3.0")], facts=[["9"]])
+    row = score(old, ask(draft([1]))[0])
+    assert not row["correct"]
+    new = Question("q", "lookup", "?", "3.0", [Evidence("d", 1, "3.0")], facts=[["3.0"]])
+    again = rescore(row, new, {p.chunk_id: p for p in (GLASS, PAINT)})
+    assert again["correct"] and again["cited"] == row["cited"]
