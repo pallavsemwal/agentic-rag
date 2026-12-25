@@ -25,6 +25,7 @@ import numpy as np
 
 from ..llm import LLMError, connect
 from ..rag.answer import Answer, Answerer
+from ..rag.hybrid import SavedSearch
 from ..rag.passages import KeywordSearch, Passage, load
 from .questions import TYPES, Question, relevant_chunks
 from .questions import load as load_questions
@@ -132,6 +133,7 @@ def main() -> None:
     parser.add_argument("--questions", type=Path, default=Path("eval/questions-60.jsonl"))
     parser.add_argument("--slice", type=Path, default=Path("data/ingest/slice-1000"))
     parser.add_argument("--k", type=int, default=8, help="passages given to the model")
+    parser.add_argument("--ranking", type=Path, help="use rankings from rag-experiments --save")
     parser.add_argument("--only", help="only question IDs that start with this")
     parser.add_argument(
         "--perfect-search",
@@ -145,11 +147,11 @@ def main() -> None:
         q for q in load_questions(args.questions) if not args.only or q.id.startswith(args.only)
     ]
     passages = load(args.slice)
-    answerer = Answerer(
-        KeywordSearch(passages[:1] if args.perfect_search else passages),
-        connect(args.model),
-        args.k,
-    )
+    if args.ranking:
+        search = SavedSearch(passages, args.ranking)
+    else:
+        search = KeywordSearch(passages[:1] if args.perfect_search else passages)
+    answerer = Answerer(search, connect(args.model), args.k)
     by_document = defaultdict(list)
     for p in passages:
         by_document[p.doc_id].append(p)

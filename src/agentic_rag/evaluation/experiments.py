@@ -149,12 +149,26 @@ def rerankings(test: TestSet, start: Run) -> dict[str, Run]:
     return systems
 
 
+def save_ranking(test: TestSet, embedder: str, reranker: str, job: Path, path: Path) -> None:
+    """The 50 best passages for each question, unanswerable ones included, for rag-answers."""
+    queries = json.loads((job / test.name / "queries.json").read_text(encoding="utf-8"))
+    shallow = {n: {q: run[:50] for q, run in test.runs[n].items()} for n in ("bm25", embedder)}
+    ranked = {}
+    for q, text in queries.items():
+        fused = reciprocal_rank_fusion([shallow["bm25"][q], shallow[embedder][q]])[:50]
+        ranked[text] = [d for d, _ in rerank(fused, test.reranked[reranker][q], 50)]
+    name = f"bm25+{embedder}, {reranker} top 50"
+    path.write_text(json.dumps({"name": name, "ranked": ranked}, ensure_ascii=False))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("job", type=Path, nargs="?", default=Path("data/neural"))
     parser.add_argument("--slice", type=Path, default=Path("data/ingest/slice-1000"))
     parser.add_argument("--stella", type=Path, default=Path("data/bench/stella/test.tsv"))
     parser.add_argument("--embedder", choices=EMBEDDERS, default=EMBEDDERS[0])
+    parser.add_argument("--reranker", choices=RERANKERS, default=RERANKERS[1])
+    parser.add_argument("--save", type=Path, help="save the ranking of the chosen setup")
     parser.add_argument("--out", type=Path, default=Path("data/runs/experiments.json"))
     args = parser.parse_args()
 
@@ -176,6 +190,8 @@ def main() -> None:
             results[test.name]["E5 rerankers"] = table(
                 test, rerankings(test, hybrid), "no reranker", wanted, only
             )
+    if args.save:
+        save_ranking(sets[0], args.embedder, args.reranker, args.job, args.save)
     args.out.write_text(json.dumps(results, indent=1) + "\n")
 
 

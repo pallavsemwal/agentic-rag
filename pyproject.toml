@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 parse = ["docling>=2.100"]
+neural = ["torch", "transformers>=5"]
 eval = ["mlflow>=3", "pyarrow"]
 dev = [
     "bm25s>=0.3.17",
