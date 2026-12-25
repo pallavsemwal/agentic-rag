@@ -1,0 +1,895 @@
+{
+ "1-questions": {
+  "E2 methods": [
+   {
+    "system": "bm25",
+    "ndcg@10": 0.3724,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "lookup": 0.638,
+    "rewording": 0.03,
+    "multi-document": 0.299,
+    "revision": 0.273,
+    "compliance": 0.46,
+    "found@8": 0.5192,
+    "found@50": 0.7532
+   },
+   {
+    "system": "qwen3-embedding-0.6b",
+    "ndcg@10": 0.3543,
+    "change": [
+     -0.018,
+     -0.12,
+     0.086
+    ],
+    "lookup": 0.561,
+    "rewording": 0.324,
+    "multi-document": 0.221,
+    "revision": 0.217,
+    "compliance": 0.283,
+    "found@8": 0.5096,
+    "found@50": 0.7179
+   },
+   {
+    "system": "bge-m3",
+    "ndcg@10": 0.4497,
+    "change": [
+     0.077,
+     -0.009,
+     0.166
+    ],
+    "lookup": 0.664,
+    "rewording": 0.326,
+    "multi-document": 0.238,
+    "revision": 0.403,
+    "compliance": 0.486,
+    "found@8": 0.6058,
+    "found@50": 0.8782
+   },
+   {
+    "system": "bm25+qwen3",
+    "ndcg@10": 0.4251,
+    "change": [
+     0.053,
+     -0.01,
+     0.117
+    ],
+    "lookup": 0.71,
+    "rewording": 0.137,
+    "multi-document": 0.281,
+    "revision": 0.358,
+    "compliance": 0.462,
+    "found@8": 0.5577,
+    "found@50": 0.8494
+   },
+   {
+    "system": "bm25+bge-m3",
+    "ndcg@10": 0.4611,
+    "change": [
+     0.089,
+     0.028,
+     0.153
+    ],
+    "lookup": 0.777,
+    "rewording": 0.125,
+    "multi-document": 0.258,
+    "revision": 0.457,
+    "compliance": 0.508,
+    "found@8": 0.5769,
+    "found@50": 0.875
+   },
+   {
+    "system": "all three",
+    "ndcg@10": 0.4452,
+    "change": [
+     0.073,
+     0.006,
+     0.142
+    ],
+    "lookup": 0.746,
+    "rewording": 0.208,
+    "multi-document": 0.222,
+    "revision": 0.392,
+    "compliance": 0.472,
+    "found@8": 0.6154,
+    "found@50": 0.8782
+   }
+  ],
+  "E4 fusion": [
+   {
+    "system": "rrf k=0",
+    "ndcg@10": 0.3921,
+    "change": [
+     -0.033,
+     -0.093,
+     0.024
+    ],
+    "lookup": 0.638,
+    "rewording": 0.176,
+    "multi-document": 0.362,
+    "revision": 0.206,
+    "compliance": 0.394,
+    "found@8": 0.5385,
+    "found@50": 0.8494
+   },
+   {
+    "system": "rrf k=10",
+    "ndcg@10": 0.424,
+    "change": [
+     -0.001,
+     -0.033,
+     0.033
+    ],
+    "lookup": 0.686,
+    "rewording": 0.169,
+    "multi-document": 0.329,
+    "revision": 0.298,
+    "compliance": 0.462,
+    "found@8": 0.5481,
+    "found@50": 0.8429
+   },
+   {
+    "system": "rrf k=30",
+    "ndcg@10": 0.4242,
+    "change": [
+     -0.001,
+     -0.01,
+     0.007
+    ],
+    "lookup": 0.707,
+    "rewording": 0.156,
+    "multi-document": 0.264,
+    "revision": 0.357,
+    "compliance": 0.462,
+    "found@8": 0.5577,
+    "found@50": 0.8494
+   },
+   {
+    "system": "rrf k=60",
+    "ndcg@10": 0.4251,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "lookup": 0.71,
+    "rewording": 0.137,
+    "multi-document": 0.281,
+    "revision": 0.358,
+    "compliance": 0.462,
+    "found@8": 0.5577,
+    "found@50": 0.8494
+   },
+   {
+    "system": "rrf k=100",
+    "ndcg@10": 0.4246,
+    "change": [
+     -0.0,
+     -0.002,
+     0.001
+    ],
+    "lookup": 0.711,
+    "rewording": 0.134,
+    "multi-document": 0.28,
+    "revision": 0.358,
+    "compliance": 0.462,
+    "found@8": 0.5577,
+    "found@50": 0.8205
+   },
+   {
+    "system": "weight 0.1",
+    "ndcg@10": 0.3774,
+    "change": [
+     -0.048,
+     -0.107,
+     0.011
+    ],
+    "lookup": 0.611,
+    "rewording": 0.03,
+    "multi-document": 0.327,
+    "revision": 0.277,
+    "compliance": 0.509,
+    "found@8": 0.5481,
+    "found@50": 0.7853
+   },
+   {
+    "system": "weight 0.2",
+    "ndcg@10": 0.3858,
+    "change": [
+     -0.039,
+     -0.091,
+     0.011
+    ],
+    "lookup": 0.614,
+    "rewording": 0.05,
+    "multi-document": 0.327,
+    "revision": 0.306,
+    "compliance": 0.503,
+    "found@8": 0.5481,
+    "found@50": 0.8301
+   },
+   {
+    "system": "weight 0.3",
+    "ndcg@10": 0.3848,
+    "change": [
+     -0.04,
+     -0.082,
+     -0.001
+    ],
+    "lookup": 0.628,
+    "rewording": 0.095,
+    "multi-document": 0.332,
+    "revision": 0.249,
+    "compliance": 0.462,
+    "found@8": 0.5288,
+    "found@50": 0.8654
+   },
+   {
+    "system": "weight 0.4",
+    "ndcg@10": 0.3937,
+    "change": [
+     -0.031,
+     -0.061,
+     -0.004
+    ],
+    "lookup": 0.628,
+    "rewording": 0.146,
+    "multi-document": 0.292,
+    "revision": 0.298,
+    "compliance": 0.456,
+    "found@8": 0.5385,
+    "found@50": 0.8686
+   },
+   {
+    "system": "weight 0.5",
+    "ndcg@10": 0.3996,
+    "change": [
+     -0.026,
+     -0.053,
+     -0.0
+    ],
+    "lookup": 0.668,
+    "rewording": 0.165,
+    "multi-document": 0.233,
+    "revision": 0.31,
+    "compliance": 0.453,
+    "found@8": 0.5288,
+    "found@50": 0.8526
+   },
+   {
+    "system": "weight 0.6",
+    "ndcg@10": 0.4256,
+    "change": [
+     0.001,
+     -0.039,
+     0.046
+    ],
+    "lookup": 0.692,
+    "rewording": 0.238,
+    "multi-document": 0.247,
+    "revision": 0.324,
+    "compliance": 0.453,
+    "found@8": 0.5577,
+    "found@50": 0.8429
+   },
+   {
+    "system": "weight 0.7",
+    "ndcg@10": 0.4309,
+    "change": [
+     0.006,
+     -0.042,
+     0.059
+    ],
+    "lookup": 0.667,
+    "rewording": 0.282,
+    "multi-document": 0.274,
+    "revision": 0.319,
+    "compliance": 0.453,
+    "found@8": 0.5577,
+    "found@50": 0.8045
+   },
+   {
+    "system": "weight 0.8",
+    "ndcg@10": 0.3993,
+    "change": [
+     -0.026,
+     -0.084,
+     0.035
+    ],
+    "lookup": 0.631,
+    "rewording": 0.282,
+    "multi-document": 0.263,
+    "revision": 0.199,
+    "compliance": 0.453,
+    "found@8": 0.5385,
+    "found@50": 0.7564
+   },
+   {
+    "system": "weight 0.9",
+    "ndcg@10": 0.3665,
+    "change": [
+     -0.059,
+     -0.133,
+     0.017
+    ],
+    "lookup": 0.593,
+    "rewording": 0.282,
+    "multi-document": 0.241,
+    "revision": 0.221,
+    "compliance": 0.323,
+    "found@8": 0.5096,
+    "found@50": 0.7179
+   }
+  ],
+  "E5 rerankers": [
+   {
+    "system": "no reranker",
+    "ndcg@10": 0.4251,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "lookup": 0.71,
+    "rewording": 0.137,
+    "multi-document": 0.281,
+    "revision": 0.358,
+    "compliance": 0.462,
+    "found@8": 0.5577,
+    "found@50": 0.8494
+   },
+   {
+    "system": "qwen3-reranker-0.6b top 20",
+    "ndcg@10": 0.4649,
+    "change": [
+     0.04,
+     -0.036,
+     0.114
+    ],
+    "lookup": 0.645,
+    "rewording": 0.276,
+    "multi-document": 0.411,
+    "revision": 0.373,
+    "compliance": 0.499,
+    "found@8": 0.5769,
+    "found@50": 0.8494
+   },
+   {
+    "system": "qwen3-reranker-0.6b top 50",
+    "ndcg@10": 0.4782,
+    "change": [
+     0.053,
+     -0.033,
+     0.138
+    ],
+    "lookup": 0.626,
+    "rewording": 0.326,
+    "multi-document": 0.453,
+    "revision": 0.367,
+    "compliance": 0.515,
+    "found@8": 0.6506,
+    "found@50": 0.8494
+   },
+   {
+    "system": "qwen3-reranker-0.6b top 100",
+    "ndcg@10": 0.4697,
+    "change": [
+     0.045,
+     -0.042,
+     0.132
+    ],
+    "lookup": 0.626,
+    "rewording": 0.319,
+    "multi-document": 0.452,
+    "revision": 0.32,
+    "compliance": 0.515,
+    "found@8": 0.641,
+    "found@50": 0.8654
+   },
+   {
+    "system": "bge-reranker-v2-m3 top 20",
+    "ndcg@10": 0.4712,
+    "change": [
+     0.046,
+     -0.013,
+     0.108
+    ],
+    "lookup": 0.723,
+    "rewording": 0.265,
+    "multi-document": 0.304,
+    "revision": 0.462,
+    "compliance": 0.444,
+    "found@8": 0.6154,
+    "found@50": 0.8494
+   },
+   {
+    "system": "bge-reranker-v2-m3 top 50",
+    "ndcg@10": 0.5251,
+    "change": [
+     0.1,
+     0.023,
+     0.181
+    ],
+    "lookup": 0.722,
+    "rewording": 0.306,
+    "multi-document": 0.342,
+    "revision": 0.526,
+    "compliance": 0.632,
+    "found@8": 0.7212,
+    "found@50": 0.8494
+   },
+   {
+    "system": "bge-reranker-v2-m3 top 100",
+    "ndcg@10": 0.5432,
+    "change": [
+     0.118,
+     0.033,
+     0.209
+    ],
+    "lookup": 0.722,
+    "rewording": 0.277,
+    "multi-document": 0.381,
+    "revision": 0.506,
+    "compliance": 0.757,
+    "found@8": 0.7404,
+    "found@50": 0.875
+   }
+  ],
+  "E5 starting points": [
+   {
+    "system": "bm25, reranked",
+    "ndcg@10": 0.507,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "lookup": 0.722,
+    "rewording": 0.099,
+    "multi-document": 0.395,
+    "revision": 0.476,
+    "compliance": 0.757,
+    "found@8": 0.6731,
+    "found@50": 0.7532
+   },
+   {
+    "system": "qwen3-embedding-0.6b, reranked",
+    "ndcg@10": 0.4631,
+    "change": [
+     -0.044,
+     -0.132,
+     0.041
+    ],
+    "lookup": 0.704,
+    "rewording": 0.309,
+    "multi-document": 0.305,
+    "revision": 0.389,
+    "compliance": 0.444,
+    "found@8": 0.6154,
+    "found@50": 0.7179
+   },
+   {
+    "system": "rrf k=60, reranked",
+    "ndcg@10": 0.5251,
+    "change": [
+     0.018,
+     -0.045,
+     0.08
+    ],
+    "lookup": 0.722,
+    "rewording": 0.306,
+    "multi-document": 0.342,
+    "revision": 0.526,
+    "compliance": 0.632,
+    "found@8": 0.7212,
+    "found@50": 0.8494
+   },
+   {
+    "system": "weight 0.4, reranked",
+    "ndcg@10": 0.5437,
+    "change": [
+     0.037,
+     -0.003,
+     0.089
+    ],
+    "lookup": 0.722,
+    "rewording": 0.306,
+    "multi-document": 0.381,
+    "revision": 0.473,
+    "compliance": 0.757,
+    "found@8": 0.7308,
+    "found@50": 0.8686
+   }
+  ]
+ },
+ "2-stella": {
+  "E2 methods": [
+   {
+    "system": "bm25",
+    "ndcg@10": 0.9284,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "term named": 0.973,
+    "term described": 0.884,
+    "found@8": 0.969,
+    "found@50": 0.988
+   },
+   {
+    "system": "qwen3-embedding-0.6b",
+    "ndcg@10": 0.7823,
+    "change": [
+     -0.146,
+     -0.167,
+     -0.126
+    ],
+    "term named": 0.879,
+    "term described": 0.685,
+    "found@8": 0.874,
+    "found@50": 0.946
+   },
+   {
+    "system": "bge-m3",
+    "ndcg@10": 0.7736,
+    "change": [
+     -0.155,
+     -0.176,
+     -0.135
+    ],
+    "term named": 0.877,
+    "term described": 0.671,
+    "found@8": 0.863,
+    "found@50": 0.926
+   },
+   {
+    "system": "bm25+qwen3",
+    "ndcg@10": 0.8904,
+    "change": [
+     -0.038,
+     -0.051,
+     -0.026
+    ],
+    "term named": 0.944,
+    "term described": 0.837,
+    "found@8": 0.959,
+    "found@50": 0.993
+   },
+   {
+    "system": "bm25+bge-m3",
+    "ndcg@10": 0.8857,
+    "change": [
+     -0.043,
+     -0.056,
+     -0.03
+    ],
+    "term named": 0.942,
+    "term described": 0.829,
+    "found@8": 0.955,
+    "found@50": 0.988
+   },
+   {
+    "system": "all three",
+    "ndcg@10": 0.8783,
+    "change": [
+     -0.05,
+     -0.065,
+     -0.036
+    ],
+    "term named": 0.937,
+    "term described": 0.819,
+    "found@8": 0.947,
+    "found@50": 0.995
+   }
+  ],
+  "E4 fusion": [
+   {
+    "system": "rrf k=0",
+    "ndcg@10": 0.91,
+    "change": [
+     0.02,
+     0.011,
+     0.028
+    ],
+    "term named": 0.951,
+    "term described": 0.869,
+    "found@8": 0.979,
+    "found@50": 0.993
+   },
+   {
+    "system": "rrf k=10",
+    "ndcg@10": 0.9032,
+    "change": [
+     0.013,
+     0.009,
+     0.017
+    ],
+    "term named": 0.95,
+    "term described": 0.856,
+    "found@8": 0.976,
+    "found@50": 0.993
+   },
+   {
+    "system": "rrf k=30",
+    "ndcg@10": 0.8928,
+    "change": [
+     0.002,
+     0.001,
+     0.004
+    ],
+    "term named": 0.945,
+    "term described": 0.84,
+    "found@8": 0.964,
+    "found@50": 0.993
+   },
+   {
+    "system": "rrf k=60",
+    "ndcg@10": 0.8904,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "term named": 0.944,
+    "term described": 0.837,
+    "found@8": 0.959,
+    "found@50": 0.993
+   },
+   {
+    "system": "rrf k=100",
+    "ndcg@10": 0.8901,
+    "change": [
+     -0.0,
+     -0.001,
+     -0.0
+    ],
+    "term named": 0.944,
+    "term described": 0.836,
+    "found@8": 0.959,
+    "found@50": 0.993
+   },
+   {
+    "system": "weight 0.1",
+    "ndcg@10": 0.93,
+    "change": [
+     0.04,
+     0.027,
+     0.052
+    ],
+    "term named": 0.973,
+    "term described": 0.887,
+    "found@8": 0.974,
+    "found@50": 0.993
+   },
+   {
+    "system": "weight 0.2",
+    "ndcg@10": 0.9316,
+    "change": [
+     0.041,
+     0.029,
+     0.053
+    ],
+    "term named": 0.971,
+    "term described": 0.892,
+    "found@8": 0.976,
+    "found@50": 0.992
+   },
+   {
+    "system": "weight 0.3",
+    "ndcg@10": 0.9334,
+    "change": [
+     0.043,
+     0.032,
+     0.054
+    ],
+    "term named": 0.97,
+    "term described": 0.896,
+    "found@8": 0.978,
+    "found@50": 0.993
+   },
+   {
+    "system": "weight 0.4",
+    "ndcg@10": 0.9334,
+    "change": [
+     0.043,
+     0.033,
+     0.053
+    ],
+    "term named": 0.97,
+    "term described": 0.897,
+    "found@8": 0.981,
+    "found@50": 0.994
+   },
+   {
+    "system": "weight 0.5",
+    "ndcg@10": 0.9218,
+    "change": [
+     0.031,
+     0.024,
+     0.04
+    ],
+    "term named": 0.964,
+    "term described": 0.88,
+    "found@8": 0.98,
+    "found@50": 0.993
+   },
+   {
+    "system": "weight 0.6",
+    "ndcg@10": 0.8925,
+    "change": [
+     0.002,
+     -0.004,
+     0.009
+    ],
+    "term named": 0.95,
+    "term described": 0.835,
+    "found@8": 0.961,
+    "found@50": 0.992
+   },
+   {
+    "system": "weight 0.7",
+    "ndcg@10": 0.8621,
+    "change": [
+     -0.028,
+     -0.036,
+     -0.02
+    ],
+    "term named": 0.933,
+    "term described": 0.791,
+    "found@8": 0.937,
+    "found@50": 0.992
+   },
+   {
+    "system": "weight 0.8",
+    "ndcg@10": 0.8327,
+    "change": [
+     -0.058,
+     -0.068,
+     -0.047
+    ],
+    "term named": 0.916,
+    "term described": 0.75,
+    "found@8": 0.91,
+    "found@50": 0.992
+   },
+   {
+    "system": "weight 0.9",
+    "ndcg@10": 0.8064,
+    "change": [
+     -0.084,
+     -0.096,
+     -0.072
+    ],
+    "term named": 0.897,
+    "term described": 0.715,
+    "found@8": 0.89,
+    "found@50": 0.991
+   }
+  ],
+  "E5 rerankers": [
+   {
+    "system": "no reranker",
+    "ndcg@10": 0.905,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "term named": 0.967,
+    "term described": 0.831,
+    "found@8": 0.9567,
+    "found@50": 0.9933
+   },
+   {
+    "system": "qwen3-reranker-0.6b top 20",
+    "ndcg@10": 0.953,
+    "change": [
+     0.048,
+     0.023,
+     0.074
+    ],
+    "term named": 0.972,
+    "term described": 0.93,
+    "found@8": 0.99,
+    "found@50": 0.9933
+   },
+   {
+    "system": "qwen3-reranker-0.6b top 50",
+    "ndcg@10": 0.9562,
+    "change": [
+     0.051,
+     0.026,
+     0.078
+    ],
+    "term named": 0.972,
+    "term described": 0.937,
+    "found@8": 0.9933,
+    "found@50": 0.9933
+   },
+   {
+    "system": "bge-reranker-v2-m3 top 20",
+    "ndcg@10": 0.9503,
+    "change": [
+     0.045,
+     0.022,
+     0.07
+    ],
+    "term named": 0.984,
+    "term described": 0.91,
+    "found@8": 0.99,
+    "found@50": 0.9933
+   },
+   {
+    "system": "bge-reranker-v2-m3 top 50",
+    "ndcg@10": 0.9455,
+    "change": [
+     0.04,
+     0.017,
+     0.065
+    ],
+    "term named": 0.981,
+    "term described": 0.903,
+    "found@8": 0.99,
+    "found@50": 0.9933
+   }
+  ],
+  "E5 starting points": [
+   {
+    "system": "bm25, reranked",
+    "ndcg@10": 0.9456,
+    "change": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "term named": 0.981,
+    "term described": 0.903,
+    "found@8": 0.9867,
+    "found@50": 0.99
+   },
+   {
+    "system": "qwen3-embedding-0.6b, reranked",
+    "ndcg@10": 0.9154,
+    "change": [
+     -0.03,
+     -0.057,
+     -0.005
+    ],
+    "term named": 0.98,
+    "term described": 0.839,
+    "found@8": 0.9467,
+    "found@50": 0.9467
+   },
+   {
+    "system": "rrf k=60, reranked",
+    "ndcg@10": 0.9455,
+    "change": [
+     -0.0,
+     -0.01,
+     0.01
+    ],
+    "term named": 0.981,
+    "term described": 0.903,
+    "found@8": 0.99,
+    "found@50": 0.9933
+   },
+   {
+    "system": "weight 0.4, reranked",
+    "ndcg@10": 0.9457,
+    "change": [
+     0.0,
+     -0.01,
+     0.01
+    ],
+    "term named": 0.981,
+    "term described": 0.904,
+    "found@8": 0.99,
+    "found@50": 0.9933
+   }
+  ]
+ }
+}

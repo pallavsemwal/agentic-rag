@@ -149,6 +149,21 @@ def rerankings(test: TestSet, start: Run) -> dict[str, Run]:
     return systems
 
 
+def starting_points(test: TestSet, embedder: str, reranker: str) -> dict[str, Run]:
+    """What the reranker is given matters too: does it still need both kinds of search?"""
+    pair, scores = ("bm25", embedder), test.reranked[reranker]
+    starts = {
+        "bm25": test.runs["bm25"],
+        embedder: test.runs[embedder],
+        "rrf k=60": fuse(test, pair, rrf(60)),
+        "weight 0.4": fuse(test, pair, weighted(0.4)),
+    }
+    return {
+        f"{name}, reranked": {q: rerank(run[q][: test.depth], scores[q], 50) for q in scores}
+        for name, run in starts.items()
+    }
+
+
 def save_ranking(test: TestSet, embedder: str, reranker: str, job: Path, path: Path) -> None:
     """The 50 best passages for each question, unanswerable ones included, for rag-answers."""
     queries = json.loads((job / test.name / "queries.json").read_text(encoding="utf-8"))
@@ -189,6 +204,10 @@ def main() -> None:
         if test.reranked:
             results[test.name]["E5 rerankers"] = table(
                 test, rerankings(test, hybrid), "no reranker", wanted, only
+            )
+            starts = starting_points(test, args.embedder, args.reranker)
+            results[test.name]["E5 starting points"] = table(
+                test, starts, "bm25, reranked", wanted, only
             )
     if args.save:
         save_ranking(sets[0], args.embedder, args.reranker, args.job, args.save)
