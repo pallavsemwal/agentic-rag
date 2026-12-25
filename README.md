@@ -33,7 +33,7 @@ on this computer only.
 3. Run `uv run rag-debug`. On Windows, double-click `start-debugger.cmd`, which also does the
    unpacking if the file is in your Downloads folder.
 
-Result files that `rag-answers` writes to `data/runs/` appear under Test questions.
+Results in `data/runs/` and `eval/results/` appear under Test questions.
 
 ## Build the 1,000-document slice
 

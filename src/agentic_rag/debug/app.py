@@ -9,6 +9,7 @@ import os
 import threading
 import webbrowser
 from collections import deque
+from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
@@ -41,7 +42,7 @@ def providers() -> list[dict]:
     ]
 
 
-def create_app(debugger: Debugger, runs: Path = Path("data/runs")) -> FastAPI:
+def create_app(debugger: Debugger, runs: Sequence[Path] = ()) -> FastAPI:
     app = FastAPI(title="RAG debugger", docs_url=None, redoc_url=None)
     history: deque[dict] = deque(maxlen=100)
     count = 0
@@ -111,7 +112,7 @@ def create_app(debugger: Debugger, runs: Path = Path("data/runs")) -> FastAPI:
 
     @app.get("/api/runs")
     def results() -> list[dict]:
-        return saved_runs(runs)
+        return [run for folder in runs for run in saved_runs(folder)]
 
     @app.get("/api/documents")
     def documents() -> list[dict]:
@@ -147,7 +148,8 @@ def main() -> None:
     if not (slice_dir / "chunks.jsonl").exists():
         raise SystemExit(f"No parsed documents in {slice_dir}. The README says how to get them.")
     print(f"Indexing {slice_dir}, about ten seconds...", flush=True)
-    app = create_app(Debugger(slice_dir, args.questions))
+    recorded = sorted(Path("eval/results").glob("*"), reverse=True)
+    app = create_app(Debugger(slice_dir, args.questions), [Path("data/runs"), *recorded])
     address = f"http://localhost:{args.port}"
     print(f"Open {address}   (Ctrl+C stops it)", flush=True)
     if not args.no_browser:

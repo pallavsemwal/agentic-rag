@@ -116,7 +116,7 @@ def test_page_endpoints(make, tmp_path, monkeypatch):
     runs = tmp_path / "runs"
     runs.mkdir()
     (runs / "a.jsonl").write_text('{"id": "q1", "correct": true}\n')
-    with TestClient(create_app(make(draft([1])), runs)) as client:
+    with TestClient(create_app(make(draft([1])), [runs])) as client:
         assert "RAG debugger" in client.get("/").text
         status = client.get("/api/status")
         assert "secret" not in status.text and status.json()["passages"] == 4
