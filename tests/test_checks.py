@@ -1,0 +1,94 @@
+import json
+
+import pytest
+
+from agentic_rag.evaluation import checks as runner
+from agentic_rag.rag.checks import claims, missing_items, quantities, unsupported_numbers
+from agentic_rag.rag.passages import Passage
+
+
+def passage(text: str, document: str = "NASA-STD-5001 Revision A: Factors of safety") -> Passage:
+    return Passage("d/c1", "d", document, ["4 Rules"], text, 3, 3, "https://example.test")
+
+
+def test_claims_keep_decimals_and_abbreviations_whole():
+    assert claims("The limit is 2.5 mm. See No. 4 vs. No. 5. Rev. A agrees!") == [
+        "The limit is 2.5 mm.",
+        "See No. 4 vs. No. 5.",
+        "Rev. A agrees!",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("$2,952 million", [(2952, "")]),
+        ("17–19 days", [(17, ""), (19, "days")]),
+        ("at −55 °C", [(-55, "°c")]),
+        ("a 10-percent margin", [(10, "percent")]),
+        ("12 × 10⁻⁶ per K", [(12e-6, "")]),
+        ("H4RG-20663 in Table 4 [2], (1, 3)", []),
+        ("NASA-STD-5019 page 12 and Change 3", []),
+    ],
+)
+def test_quantities(text, expected):
+    found = [(q.value, q.unit) for q in quantities(text)]
+    assert [u for _, u in found] == [u for _, u in expected]
+    assert [v for v, _ in found] == pytest.approx([v for v, _ in expected])
+
+
+@pytest.mark.parametrize(
+    ("claim", "source"),
+    [
+        ("0.5 mm", "a gap of 500 µm"),  # converted
+        ("29.5 krad", "after 29.46 krad(Si)"),  # rounded
+        ("80 percent", "fell by 80%"),
+        ("2.5 milliohms", "Resistance, mΩ\n2.5"),  # table cell without a unit
+        ("14 × 10⁻⁶/°C", "Expansion ×10–6/°C\nInconel 718 14"),  # power in the table heading
+        ("Section 4.2 asks for 3 dB", "a 3 dB margin"),
+    ],
+)
+def test_supported_numbers(claim, source):
+    assert unsupported_numbers(claim, "", [passage(source)]) == []
+
+
+@pytest.mark.parametrize(
+    ("claim", "source"),
+    [
+        ("3.5 mm", "a gap of 2.5 mm"),
+        ("2.5 mm", "a gap of 2.5 inches"),
+        ("2.5 mm", "a load of 2.5 kg"),
+        ("3 dB", "a value of 2.96 dB"),  # one digit is too coarse to be called rounding
+        ("1.4", "1.45 and 11.4"),
+    ],
+)
+def test_unsupported_numbers(claim, source):
+    assert len(unsupported_numbers(claim, "", [passage(source)])) == 1
+
+
+def test_numbers_of_the_question_may_be_repeated():
+    assert unsupported_numbers("At 100 krad it passed.", "Did it pass at 100 krad?", []) == []
+
+
+def test_missing_items():
+    p = passage("The H4RG 20663 detector was tested.")
+    assert missing_items("Does H4RG-20663 meet NASA-STD-5001A?", [p]) == []
+    assert missing_items("Does H4RG-22555 pass?", [p]) == ["H4RG-22555"]
+    assert missing_items("What does Revision A of NASA-STD-5001 say?", [p]) == []
+    assert missing_items("What does Revision D of NASA-STD-5001 say?", [p]) == ["Revision D"]
+
+
+def test_runner_checks_given_answers_and_continues(tmp_path, monkeypatch):
+    row = {"id": "a", "answered": True, "correct": False, "question": "How wide?"}
+    row |= {"answer": "It is 9 mm.", "cited": ["d/c1"], "given": ["d/c1"]}
+    run = tmp_path / "run.jsonl"
+    run.write_text("\n".join(json.dumps(r) for r in [row, row | {"id": "b", "answered": False}]))
+    monkeypatch.setattr(runner, "load", lambda _: [passage("It is 2 mm.")])
+    argv = ["rag-checks", str(run), "--with", "code", "--out", str(tmp_path)]
+    monkeypatch.setattr("sys.argv", argv)
+    runner.main()
+    first = (tmp_path / "run.code.jsonl").read_text()
+    result = json.loads(first)
+    assert (result["id"], result["numbers"]) == ("a", ["9 mm"])
+    runner.main()
+    assert (tmp_path / "run.code.jsonl").read_text() == first
