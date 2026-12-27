@@ -1,0 +1,77 @@
+{
+ "synthetic": {
+  "cases": 100,
+  "right": 95,
+  "share_right": 0.95,
+  "wanted": {
+   "pass": 39,
+   "fail": 41,
+   "insufficient": 20
+  },
+  "failures_passed": 0,
+  "judged_without_evidence": 1,
+  "input_tokens_mean": 3484.32,
+  "output_tokens_mean": 190.44,
+  "by_kind": {
+   "pass": "20 of 20",
+   "fail": "20 of 20",
+   "near": "20 of 20",
+   "units": "16 of 20",
+   "missing": "19 of 20"
+  }
+ },
+ "revision": {
+  "cases": 20,
+  "right": 16,
+  "share_right": 0.8,
+  "wanted": {
+   "pass": 10,
+   "fail": 8,
+   "insufficient": 2
+  },
+  "failures_passed": 0,
+  "judged_without_evidence": 0,
+  "input_tokens_mean": 3370.3,
+  "output_tokens_mean": 191.35,
+  "by_kind": {
+   "old": "5 of 9",
+   "current": "9 of 9",
+   "added": "2 of 2"
+  }
+ },
+ "real": {
+  "cases": 24,
+  "right": 23,
+  "share_right": 0.9583,
+  "wanted": {
+   "fail": 9,
+   "pass": 10,
+   "insufficient": 5
+  },
+  "failures_passed": 0,
+  "judged_without_evidence": 0,
+  "input_tokens_mean": 3085.5417,
+  "output_tokens_mean": 150.625,
+  "by_kind": {
+   "questions-60": "8 of 8",
+   "added": "15 of 16"
+  }
+ },
+ "real-2": {
+  "cases": 24,
+  "right": 21,
+  "share_right": 0.875,
+  "wanted": {
+   "pass": 13,
+   "insufficient": 4,
+   "fail": 7
+  },
+  "failures_passed": 1,
+  "judged_without_evidence": 0,
+  "input_tokens_mean": 3509.25,
+  "output_tokens_mean": 163.0417,
+  "by_kind": {
+   "held out": "21 of 24"
+  }
+ }
+}
