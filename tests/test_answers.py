@@ -245,3 +245,14 @@ def test_rescoring_a_saved_answer_follows_the_new_facts():
     new = Question("q", "lookup", "?", "3.0", [Evidence("d", 1, "3.0")], facts=[["3.0"]])
     again = rescore(row, new, {p.chunk_id: p for p in (GLASS, PAINT)})
     assert again["correct"] and again["cited"] == row["cited"]
+
+
+def test_reject_and_verdict_phrases():
+    both = Question("q", "lookup", "?", "", [Evidence("d", 1, "3.0")], facts=[["3.0"]])
+    both.reject = ["not contain"]
+    assert score(both, ask(draft([1], answer="It is 3.0."))[0])["correct"]
+    partly = "Glass is 3.0. The passages do not contain the other value."
+    assert not score(both, ask(draft([1], answer=partly))[0])["correct"]
+    none = Question("q", "compliance", "?", "", [Evidence("d", 1, "3.0")], "insufficient")
+    none.verdict_phrases = ["no requirement"]
+    assert score(none, ask(draft([1], answer="There is no requirement."))[0])["correct"]

@@ -3,33 +3,33 @@
  "search": "bm25+bge-m3, bge-reranker-v2-m3 top 50",
  "k": 8,
  "passages": 71786,
- "questions": 60,
+ "questions": 58,
  "errors": 0,
- "correct_answerable": 0.8077,
- "evidence_found": 0.7692,
- "evidence_cited": 0.6442,
- "correct_with_all_evidence": 0.9167,
- "questions_with_all_evidence": 36,
- "answered_without_evidence": 0.75,
- "questions_without_evidence": 8,
+ "correct_answerable": 0.76,
+ "evidence_found": 0.78,
+ "evidence_cited": 0.65,
+ "correct_with_all_evidence": 0.8857,
+ "questions_with_all_evidence": 35,
+ "answered_without_evidence": 0.7143,
+ "questions_without_evidence": 7,
  "declined_unanswerable": 1.0,
  "verdict_right": 1.0,
  "answers_without_citation": 0,
- "input_tokens_mean": 2587.75,
- "output_tokens_mean": 91.85,
- "seconds_p50": 0.79,
- "seconds_p95": 0.98,
+ "input_tokens_mean": 2567.8621,
+ "output_tokens_mean": 90.931,
+ "seconds_p50": 0.78,
+ "seconds_p95": 0.99,
  "by_type": {
   "lookup": {
    "correct": 1.0,
    "evidence_found": 0.9375
   },
   "rewording": {
-   "correct": 0.7,
-   "evidence_found": 0.6
+   "correct": 0.5,
+   "evidence_found": 0.625
   },
   "multi-document": {
-   "correct": 0.6,
+   "correct": 0.5,
    "evidence_found": 0.5
   },
   "revision": {

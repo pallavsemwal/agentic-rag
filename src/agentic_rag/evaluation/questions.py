@@ -34,6 +34,9 @@ class Question:
     outdated: list[str] = field(default_factory=list)  # superseded documents that mislead
     # What a right answer must contain: every group, in any one of its wordings, lower case.
     facts: list[list[str]] = field(default_factory=list)
+    reject: list[str] = field(default_factory=list)  # wordings that only an incomplete answer has
+    verdict_phrases: list[str] = field(default_factory=list)  # count as the right verdict
+    note: str = ""  # what a reader of the scores should know about this question
     near: str = ""  # unanswerable only: what the corpus does cover
 
 

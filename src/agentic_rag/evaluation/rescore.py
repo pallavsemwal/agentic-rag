@@ -43,6 +43,11 @@ def main() -> None:
     passages = {p.chunk_id: p for p in load(args.slice)}
     for path in args.runs:
         before = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        # An answer to an earlier wording of a question says nothing about the new one.
+        same = [r for r in before if r.get("question") == questions[r["id"]].question]
+        if len(same) < len(before):
+            print(f"{path.stem}: {len(before) - len(same)} answers to reworded questions left out")
+        before = same
         after = [rescore(r, questions[r["id"]], passages) for r in before]
         for old, new in zip(before, after, strict=True):
             if old.get("correct") != new.get("correct"):

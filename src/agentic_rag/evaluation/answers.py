@@ -73,7 +73,9 @@ def score(question: Question, answer: Answer) -> dict:
     if question.type == "unanswerable":
         return row | {"correct": not answer.answered}
     facts = all(has_fact(answer.text, wordings) for wordings in question.facts)
-    verdict = question.type != "compliance" or answer.verdict == question.verdict
+    facts = facts and not any(phrase in tidy(answer.text) for phrase in question.reject)
+    says_it = any(phrase in tidy(answer.text) for phrase in question.verdict_phrases)
+    verdict = question.type != "compliance" or answer.verdict == question.verdict or says_it
     # "Insufficient" is itself an answer, whichever way the model sets the flag.
     answered = answer.answered or (question.verdict == "insufficient" == answer.verdict)
     return row | {
