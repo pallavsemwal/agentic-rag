@@ -24,7 +24,7 @@ class Search:
     def __init__(self, results):
         self.results, self.asked = results, []
 
-    def search(self, query, k):
+    def search(self, query, k, without=frozenset()):
         self.asked.append(query)
         return [passage(n) for n in self.results.get(query, [])][:k]
 

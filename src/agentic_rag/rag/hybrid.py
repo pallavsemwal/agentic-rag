@@ -26,16 +26,24 @@ class HybridSearch:
         self.embedder, self.reranker, self.depth = embedder, reranker, depth
         self.name = f"bm25+{embedder.name}, {reranker.name} top {depth}"
 
-    def by_meaning(self, query: str) -> list[tuple[str, float]]:
+    def by_meaning(self, query: str, allowed: np.ndarray | None = None) -> list[tuple[str, float]]:
         cosine = self.vectors @ self.embedder.queries([query])[0].astype(np.float32)
-        k = min(self.depth, len(cosine))
+        if allowed is not None:
+            cosine = np.where(allowed, cosine, -np.inf)
+        k = min(self.depth, int(np.isfinite(cosine).sum()))
+        if not k:
+            return []
         top = np.argpartition(-cosine, k - 1)[:k]
         top = top[np.argsort(-cosine[top], kind="stable")]
         return [(self.ids[i], float(cosine[i])) for i in top]
 
-    def search(self, query: str, k: int) -> list[Passage]:
-        keyword = self.keyword.index.search(query, self.depth)
-        fused = reciprocal_rank_fusion([keyword, self.by_meaning(query)])[: self.depth]
+    def search(self, query: str, k: int, without: frozenset[str] = frozenset()) -> list[Passage]:
+        """`without` holds doc_ids to leave out before ranking, so they take no place."""
+        allowed = self.keyword.allowed(without)
+        keyword = self.keyword.index.search(query, self.depth, allowed)
+        fused = reciprocal_rank_fusion([keyword, self.by_meaning(query, allowed)])[: self.depth]
+        if not fused:
+            return []
         texts = [self.keyword.passages[i].searchable for i, _ in fused]
         scores = self.reranker.score([(query, text) for text in texts])
         by_id = {i: float(s) for (i, _), s in zip(fused, scores, strict=True)}

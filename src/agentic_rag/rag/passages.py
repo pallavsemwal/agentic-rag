@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from ..search.bm25 import BM25
 
 
@@ -70,5 +72,12 @@ class KeywordSearch:
         self.passages = {p.chunk_id: p for p in passages}
         self.index = BM25().fit(list(self.passages), (p.searchable for p in passages))
 
-    def search(self, query: str, k: int) -> list[Passage]:
-        return [self.passages[chunk_id] for chunk_id, _ in self.index.search(query, k)]
+    def allowed(self, without: frozenset[str]) -> np.ndarray | None:
+        """Which passages remain when these documents are left out. None means all."""
+        if not without:
+            return None
+        return np.array([p.doc_id not in without for p in self.passages.values()])
+
+    def search(self, query: str, k: int, without: frozenset[str] = frozenset()) -> list[Passage]:
+        found = self.index.search(query, k, self.allowed(without))
+        return [self.passages[chunk_id] for chunk_id, _ in found]

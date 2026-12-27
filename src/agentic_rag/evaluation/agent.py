@@ -7,6 +7,12 @@
     both    split and retry
     chosen  split and at most one retry, the setting that is kept
 
+Step 8 adds the revision-aware search (rag/revisions.py) to two of them:
+
+    labels          chosen, and headings say whether a revision is current
+    versions        labels, superseded revisions left out unless asked for, and revision history
+    fixed-versions  the same search without the agent
+
 Replies and searches are stored and shared by all arms. So the arms differ only where the agent
 does something different, not by chance, and a stopped run continues where it was. The stored
 reply keeps its tokens and seconds, so every arm still pays for all of its own calls.
@@ -20,11 +26,12 @@ from pathlib import Path
 
 from ..agent import Agent
 from ..llm import LLM, QuotaExhausted, Reply, connect
-from ..rag.answer import Search
+from ..rag.answer import Answer, Search
 from ..rag.hybrid import from_folder
 from ..rag.passages import Passage, load
+from ..rag.revisions import Register, RevisionSearch
 from .answers import mean, score
-from .questions import TYPES
+from .questions import TYPES, Question
 from .questions import load as load_questions
 
 ARMS = {
@@ -34,6 +41,11 @@ ARMS = {
     "retry": {"plan": False, "retries": 2},
     "both": {"plan": True, "retries": 2},
     "chosen": {"plan": True, "retries": 1},
+}
+VERSION_ARMS = {
+    "labels": ("chosen", {"leave_out": False, "history": False}),
+    "versions": ("chosen", {}),
+    "fixed-versions": ("fixed", {}),
 }
 DEPTH = 20  # results stored per query
 
@@ -93,15 +105,26 @@ class StoredSearch:
     queries: int = 0
     name: str = "stored"
 
-    def search(self, query: str, k: int) -> list[Passage]:
+    def search(self, query: str, k: int, without: frozenset[str] = frozenset()) -> list[Passage]:
         self.queries += 1
-        if query not in self.store.rows:
+        key = query
+        if without:
+            left_out = hashlib.sha256("\n".join(sorted(without)).encode()).hexdigest()[:12]
+            key = f"{query}\n\0{left_out}"
+        if key not in self.store.rows:
             self.live = self.live or self.build()
-            self.store.add(query, [p.chunk_id for p in self.live.search(query, DEPTH)])
-        return [self.passages[i] for i in self.store.rows[query][:k]]
+            found = self.live.search(query, DEPTH, without)
+            self.store.add(key, [p.chunk_id for p in found])
+        return [self.passages[i] for i in self.store.rows[key][:k]]
 
 
-def result(question, outcome, llm: StoredLLM, search: StoredSearch) -> dict:
+def wrong_version(question: Question, answer: Answer, register: Register) -> bool:
+    """The answer cites an edition that the question does not ask for."""
+    out_of_scope = frozenset.intersection(*register.scopes(question.question))
+    return any(p.doc_id in out_of_scope for p in answer.citations)
+
+
+def result(question, outcome, llm: StoredLLM, search: StoredSearch, register: Register) -> dict:
     row = score(question, outcome.answer)
     if question.type == "unanswerable":
         success = not outcome.shown
@@ -113,6 +136,7 @@ def result(question, outcome, llm: StoredLLM, search: StoredSearch) -> dict:
         "shown": outcome.shown,
         "success": success,
         "wrong_shown": outcome.shown and not row["correct"],
+        "wrong_version": outcome.shown and wrong_version(question, outcome.answer, register),
         "retries": outcome.retries,
         "searches": search.queries,
         "calls": len(llm.used),
@@ -132,6 +156,7 @@ def summary(rows: list[dict]) -> dict:
         "evidence_found": mean(r["evidence_found"] for r in known),
         "success": mean(r["success"] for r in rows),
         "wrong_shown": sum(r["wrong_shown"] for r in rows),
+        "wrong_version": sum(r["wrong_version"] for r in rows),
         "shown": sum(r["shown"] for r in rows),
         "retried": sum(r["retries"] > 0 for r in rows),
         **{f"{f}_mean": mean(r[f] for r in rows) for f in fields},
@@ -144,7 +169,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", required=True, help="provider:model")
     parser.add_argument("--reviewer", help="provider:model, by default the same as --model")
-    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    parser.add_argument("--arms", nargs="+", choices=[*ARMS, *VERSION_ARMS], default=list(ARMS))
     parser.add_argument("--run", type=int, default=1, help="another number asks everything again")
     parser.add_argument("--questions", type=Path, default=Path("eval/questions-60.jsonl"))
     parser.add_argument("--only", help="only question IDs that start with this")
@@ -166,6 +191,11 @@ def main() -> None:
     search = StoredSearch(
         lambda: from_folder(passages, args.vectors, args.reranker), by_id, searches
     )
+    register = Register.load(args.slice)
+    searches_by_arm = {
+        arm: RevisionSearch(search, register, **switches).with_titles(passages)
+        for arm, (_, switches) in VERSION_ARMS.items()
+    }
     questions = [
         q for q in load_questions(args.questions) if not args.only or q.id.startswith(args.only)
     ]
@@ -176,8 +206,9 @@ def main() -> None:
                 llm = StoredLLM(writer, replies, args.run)
                 review = StoredLLM(reviewer, replies, args.run, llm.used)
                 search.queries = 0
-                outcome = Agent(search, llm, review, **ARMS[arm]).ask(q.question)
-                rows[arm].append(result(q, outcome, llm, search))
+                settings = ARMS[VERSION_ARMS[arm][0] if arm in VERSION_ARMS else arm]
+                agent = Agent(searches_by_arm.get(arm, search), llm, review, **settings)
+                rows[arm].append(result(q, agent.ask(q.question), llm, search, register))
             marks = "  ".join(
                 f"{a} {'ok' if rows[a][-1]['success'] else 'no'}/{rows[a][-1]['retries']}"
                 for a in args.arms
