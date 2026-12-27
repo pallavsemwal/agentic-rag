@@ -1,5 +1,7 @@
 # Step 7: an agent that splits questions and searches again
 
+> Scores on this page are from before the [review of the reference answers](reference-review.md), which corrected several and changed no decision.
+
 **Result, by our automatic rules:** with question splitting and one retry, the system handles 90%
 of the 60 test questions correctly, against 78% for one fixed search. It does this by showing more
 right answers. It does not show fewer wrong ones. It needs about 40% more input tokens per question.

@@ -1,5 +1,7 @@
 # Step 4: the simple RAG baseline
 
+> Scores on this page are from before the [review of the reference answers](reference-review.md), which corrected several and changed no decision.
+
 One keyword search, one LLM call, checked citations. Every later part (vector search, reranking,
 the agent loop) has to beat these numbers on the same 60 questions, or it is not worth its cost.
 

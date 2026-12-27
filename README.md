@@ -11,6 +11,7 @@ search and requirement checks. Built step by step, with each design choice teste
 - [Step 5: search by meaning, hybrid search and reranking](docs/step-5-search.md)
 - [Step 6: checking answers against their sources](docs/step-6-checked-answers.md)
 - [Step 7: an agent that splits questions and searches again](docs/step-7-agent.md)
+- [Review of the reference answers](docs/reference-review.md)
 
 ## Rebuild the sample corpus
 

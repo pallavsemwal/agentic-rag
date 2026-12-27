@@ -1,5 +1,7 @@
 # Step 6: checking answers against their sources
 
+> Scores on this page are from before the [review of the reference answers](reference-review.md), which corrected several and changed no decision.
+
 **Result, by our automatic rules:** a second reading by Gemini 3.5 Flash-Lite, which also sees the question, cuts wrong
 answers among those shown from 25.6% to 12.7%. It withholds 24% of answers. Two published
 fact-checking models hardly help here, because our wrong answers are mostly *in the source*. They
@@ -138,7 +140,7 @@ The 30 answers were chosen because most were disputed, so these shares do not ho
   scores in these reports are more likely slightly too high than too low.
 - **Two references are not the only right answer.** The Pu-238 report gives 15 to 18 days in its
   summary and 17 to 19 days in its body. "How long can a piece stay up there?" can mean the limit or
-  the real time. Both questions need a clearer wording.
+  the real time. Both have since been reworded.
 - **The review misses more than it seemed.** By these marks it let 10 of the 20 wrong answers
   through. Most were incomplete or outdated, not contradicted by their passages.
 

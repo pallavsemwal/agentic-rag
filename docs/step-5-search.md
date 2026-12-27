@@ -1,5 +1,7 @@
 # Step 5: search by meaning, hybrid search and reranking
 
+> Scores on this page are from before the [review of the reference answers](reference-review.md), which corrected several and changed no decision.
+
 **Kept:** BM25 and BGE-M3 embeddings each give 50 passages, reciprocal rank fusion (k = 60) merges
 them, `bge-reranker-v2-m3` reorders the best 50, and the first 8 go to the model.
 
