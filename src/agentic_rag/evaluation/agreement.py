@@ -3,6 +3,9 @@
 Labels say whether the cited passages support an answer and whether it answers the question.
 An answer is right by the person if it answers the question fully: "Yes", not "Partly".
 
+--second adds marks of a second round, made with the reference answer in view. They replace the first
+label of the same answer in the part "combined". `marked_by` in that file says who made them.
+
 Cohen's kappa is the agreement beyond what the two would reach by chance: 0 is chance, 1 is full.
 """
 
@@ -44,6 +47,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
     parser.add_argument("--labels", type=Path, default=Path("eval/labels/labels.jsonl"))
+    parser.add_argument("--second", type=Path, help="marks of a second round")
     parser.add_argument("--key", type=Path, default=Path("eval/labels/key.jsonl"))
     parser.add_argument("--checks", type=Path, default=Path("data/runs/checks"))
     parser.add_argument("--review", default="gemini-gemini-3.5-flash-lite")
@@ -73,6 +77,21 @@ def main() -> None:
             | compare("rules against review", judges["review"], judges["rules"], groups)
         )
         print(json.dumps(results[-1]))
+    if args.second:
+        second = {r["label"]: r["right"] == "Yes" for r in lines(args.second)}
+        for part in ("second round", "combined"):
+            chosen = [r for r in rows if part == "combined" or r["label"] in second]
+            marks = np.array([second.get(r["label"], r["answers"] == "Yes") for r in chosen])
+            judges = {
+                "rules": [r["row"]["correct"] for r in chosen],
+                "review": [r["review"]["problem"] == "none" for r in chosen],
+            }
+            if part == "second round":
+                judges["first round"] = [r["answers"] == "Yes" for r in chosen]
+            groups = np.array([r["id"] for r in chosen])
+            for name, judge in judges.items():
+                results.append({"labels": part} | compare(name, np.array(judge), marks, groups))
+                print(json.dumps(results[-1]))
     if args.show:
         for r in rows:
             verdicts = (

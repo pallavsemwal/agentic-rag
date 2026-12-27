@@ -111,9 +111,39 @@ wrong either, for three reasons:
 The labels do support one finding: 21 of the 25 answers that the rules call wrong are marked as fully
 supported by their passages. Our errors are mostly not invented facts.
 
-A second round shows the reference answer beside the 23 disputed answers and 7 undisputed ones, mixed. It
-also asks whether the reference is right. Three answers were discussed with Claude before they were
-labelled; without them the kappas are 0.04 and 0.01.
+Three answers were discussed with Claude before they were labelled. Without them the kappas are 0.04
+and 0.01.
+
+### Second round, marked by Claude
+
+A second page showed the reference answer beside the 23 disputed answers and 7 undisputed ones. Pallav
+asked Claude to mark them, and Claude did, by reading each answer against its passages, the source
+report and the reference. **This is not independent validation.** Claude also wrote the questions, the
+references and the rules, and had seen some of these scores before.
+
+| Compared with Claude's marks on the 30 answers | Agrees | Kappa | 95% interval |
+|---|---|---|---|
+| Rules | 26 of 30 | 0.71 | 0.43 to 0.93 |
+| Gemini review | 19 of 30 | 0.33 | 0.07 to 0.59 |
+| Pallav's first round, without the reference | 11 of 30 | -0.12 | -0.40 to 0.16 |
+
+The 30 answers were chosen because most were disputed, so these shares do not hold for all answers.
+
+- **The rules held in 19 of the 23 disputes** and in all 7 undisputed cases. A typical dispute is an answer that
+  gives one of two values, or the value of a superseded revision. It looks right until the
+  reference is beside it.
+- **The rules were wrong four times.** Once they were too strict, on the CDS noise requirement. Three
+  times they were too kind: they accepted "water ice has been identified" where the report calls it a
+  possibility, a plan described as a fact, and a comparison without the factor for metal. So the
+  scores in these reports are more likely slightly too high than too low.
+- **Two references are not the only right answer.** The Pu-238 report gives 15 to 18 days in its
+  summary and 17 to 19 days in its body. "How long can a piece stay up there?" can mean the limit or
+  the real time. Both questions need a clearer wording.
+- **The review misses more than it seemed.** By these marks it let 10 of the 20 wrong answers
+  through. Most were incomplete or outdated, not contradicted by their passages.
+
+Every mark, with its reason, is in `eval/labels/round-2/labels.jsonl`. A person who did not build
+the system still has to repeat this before the scores count as confirmed.
 
 ## Multi-document summaries
 
@@ -137,7 +167,7 @@ a trial, not a measurement.
 
 ## Limits
 
-- The rules label right and wrong, and a first round of hand labels does not confirm them (see above).
+- The rules label right and wrong, and a first round of hand labels does not confirm them. A second round by Claude does, but Claude built the rules (see above).
 - Flash-Lite reviews its own answers in three of five runs. It flagged 9 of 21 wrong answers there and
   29 of 40 of Qwen's. Its own mistakes may also just be harder to see. A different reviewer was not
   tested.

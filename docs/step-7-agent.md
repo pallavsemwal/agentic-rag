@@ -13,7 +13,8 @@ right answers. It does not show fewer wrong ones. It needs about 40% more input 
 
 "Handled correctly" means that a right answer was shown, or that a question without an answer in the
 corpus was not answered. Our rules decide what is right. The first round of hand labels did **not**
-confirm those rules (step 6), so trust the comparison between setups more than the levels.
+confirm those rules. In a second round, marked by Claude at Pallav's request, they held on 26 of 30
+answers, but Claude also built them (step 6). So trust the comparison between setups more than the levels.
 
 ## What was built
 
