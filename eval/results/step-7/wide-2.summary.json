@@ -1,0 +1,33 @@
+{
+ "arm": "wide",
+ "model": "gemini:gemini-3.5-flash-lite",
+ "run": 2,
+ "questions": 60,
+ "correct_answerable": 0.8077,
+ "evidence_found": 0.8333,
+ "success": 0.75,
+ "wrong_shown": 4,
+ "shown": 40,
+ "retried": 0,
+ "searches_mean": 1.0,
+ "calls_mean": 1.8,
+ "all_input_tokens_mean": 7906.3833,
+ "all_output_tokens_mean": 155.9833,
+ "all_llm_seconds_mean": 1.3321,
+ "success_by_type": {
+  "lookup": 0.9375,
+  "rewording": 0.6,
+  "multi-document": 0.4,
+  "revision": 0.5,
+  "compliance": 1.0,
+  "unanswerable": 1.0
+ },
+ "correct_by_type": {
+  "lookup": 1.0,
+  "rewording": 0.6,
+  "multi-document": 0.5,
+  "revision": 0.875,
+  "compliance": 1.0,
+  "unanswerable": 1.0
+ }
+}

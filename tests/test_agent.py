@@ -1,10 +1,12 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
 from agentic_rag.agent import Agent
 from agentic_rag.agent.graph import interleave, tidy
 from agentic_rag.agent.prompts import Queries
+from agentic_rag.api import create_app
 from agentic_rag.evaluation import agent as runner
 from agentic_rag.evaluation.agent import Stopped, Store, StoredLLM
 from agentic_rag.llm import LLMError, QuotaExhausted, Reply
@@ -155,3 +157,13 @@ def passes(*_):
     from agentic_rag.rag.review import Review
 
     return Reply(Review(asked="", found="", problem="none", confidence=100), "fake", 1, 1, 0.1)
+
+
+def test_api_with_the_agent():
+    search = Search({"where is it": ["a"], "better": ["x"]})
+    build = lambda: Agent(search, Model(queries=[["where is it"], ["better"]]))
+    with TestClient(create_app(build)) as client:
+        assert client.get("/health").json()["search"] == "fake"
+        body = client.post("/ask", json={"question": "where is it"}).json()
+    assert body["supported"] and body["searches"] == ["where is it", "better"]
+    assert body["llm_seconds"] == pytest.approx(0.4)  # plan, answer, rewrite, answer

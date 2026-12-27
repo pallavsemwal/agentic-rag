@@ -11,7 +11,7 @@ so text inside a document cannot make it do anything else.
 
 import itertools
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -79,7 +79,7 @@ class Agent:
         llm: LLM,
         reviewer: LLM | None = None,
         plan: bool = True,
-        retries: int = 2,
+        retries: int = 1,  # a second retry gained 1 of 120 answers, see docs/step-7-agent.md
         k: int = 8,
         extra: int = 6,
     ):
@@ -190,4 +190,9 @@ class Agent:
         )
         # Every round has 3 nodes. The limit is a second guard, besides `retries`.
         end = self.graph.invoke(start, {"recursion_limit": 6 + 3 * self.max_retries})
-        return Outcome(end["answer"], end["problems"], end["tried"], end["retries"], end["steps"])
+        # The time of all rounds, not only the last. As in Answerer, the review is not counted.
+        times = {True: 0.0, False: 0.0}
+        for step in end["steps"]:
+            times[step["step"] == "search"] += step.get("seconds", 0)
+        answer = replace(end["answer"], search_seconds=times[True], llm_seconds=times[False])
+        return Outcome(answer, end["problems"], end["tried"], end["retries"], end["steps"])

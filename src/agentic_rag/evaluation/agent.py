@@ -5,6 +5,7 @@
     split   the model splits the question into searches first
     retry   an answer with a problem leads to a new search, at most twice
     both    split and retry
+    chosen  split and at most one retry, the setting that is kept
 
 Replies and searches are stored and shared by all arms. So the arms differ only where the agent
 does something different, not by chance, and a stopped run continues where it was. The stored
@@ -32,6 +33,7 @@ ARMS = {
     "split": {"plan": True, "retries": 0},
     "retry": {"plan": False, "retries": 2},
     "both": {"plan": True, "retries": 2},
+    "chosen": {"plan": True, "retries": 1},
 }
 DEPTH = 20  # results stored per query
 

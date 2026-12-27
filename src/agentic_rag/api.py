@@ -4,6 +4,8 @@ Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and 
 Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
 hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
 RAG_REVIEWER ("provider:model") adds a second reading of each answer by that model.
+RAG_AGENT=1 lets the model split a question into searches, and search once more if the answer has a
+problem. It was measured with hybrid search, Gemini and a reviewer, see docs/step-7-agent.md.
 """
 
 import logging
@@ -14,6 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .agent import Agent, Outcome
 from .llm import LLMError, connect
 from .rag.answer import Answerer
 from .rag.hybrid import from_folder
@@ -43,11 +46,12 @@ class Answered(BaseModel):
     verdict: str
     citations: list[Citation]
     model: str
+    searches: list[str] = Field(description="Queries that were searched")
     search_seconds: float
     llm_seconds: float
 
 
-def from_environment() -> Answerer:
+def from_environment() -> Answerer | Agent:
     passages = load(Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000")))
     llm = connect(os.environ.get("RAG_MODEL", "local:qwen3-4b"))
     search = KeywordSearch(passages)
@@ -56,7 +60,10 @@ def from_environment() -> Answerer:
         search = from_folder(passages, Path(vectors), reranker)
     reviewer = os.environ.get("RAG_REVIEWER")
     k = int(os.environ.get("RAG_PASSAGES", "8"))
-    return Answerer(search, llm, k, connect(reviewer) if reviewer else None)
+    reviewer = connect(reviewer) if reviewer else None
+    if os.environ.get("RAG_AGENT", "0") == "1":
+        return Agent(search, llm, reviewer, k=k)
+    return Answerer(search, llm, k, reviewer)
 
 
 def create_app(build=from_environment) -> FastAPI:
@@ -76,6 +83,9 @@ def create_app(build=from_environment) -> FastAPI:
     def ask(body: Ask, request: Request) -> Answered:
         try:
             a = request.app.state.answerer.ask(body.question)
+            searches = [body.question]
+            if isinstance(a, Outcome):
+                a, searches = a.answer, a.tried
         except LLMError as e:
             logger.error("LLM call failed: %s", e)
             raise HTTPException(503 if e.retryable else 502, "The language model failed") from e
@@ -97,6 +107,7 @@ def create_app(build=from_environment) -> FastAPI:
                 for p in a.citations
             ],
             model=a.model,
+            searches=searches,
             search_seconds=a.search_seconds,
             llm_seconds=a.llm_seconds,
         )
