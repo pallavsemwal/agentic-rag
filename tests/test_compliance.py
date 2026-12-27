@@ -1,7 +1,7 @@
 import pytest
 
 from agentic_rag.compliance import UnknownUnit, convert
-from agentic_rag.compliance.check import Extraction, Requirement, Result, compare
+from agentic_rag.compliance.check import Conclusion, Extraction, Requirement, Result, compare
 from agentic_rag.rag.passages import Passage
 
 PASSAGES = [
@@ -31,14 +31,18 @@ def got(low, unit, high=None, **changes):
         "low": low,
         "high": high if high is not None else low,
         "unit": unit,
-        "conclusion": "not stated",
     }
     return Result(**values | changes)
 
 
-def verdict(requirement, result, same=True):
-    e = Extraction(requirement=requirement, result=result, same_thing=same, missing="")
-    return compare(e, PASSAGES).verdict
+def extraction(requirement, result, same=True, conclusion=None):
+    return Extraction(
+        requirement=requirement, result=result, same_thing=same, conclusion=conclusion, missing=""
+    )
+
+
+def verdict(*args, **kwargs):
+    return compare(extraction(*args, **kwargs), PASSAGES).verdict
 
 
 @pytest.mark.parametrize(
@@ -98,19 +102,27 @@ def test_missing_or_other_evidence_is_never_a_pass():
     assert verdict(need(), invented) == "insufficient evidence"
 
 
+PASSED = Conclusion(passage=2, quote="The unit passed", outcome="within limits")
+
+
 def test_without_numbers_the_reports_conclusion_counts():
-    stated = got(None, "", quote="The unit passed", conclusion="passed")
-    assert verdict(need(upper=None), stated) == "meets"
-    silent = got(None, "", quote="The unit passed")
-    assert verdict(need(upper=None), silent) == "insufficient evidence"
+    assert verdict(None, None, conclusion=PASSED) == "meets"
+    failed = PASSED.model_copy(update={"outcome": "outside limits"})
+    assert verdict(need(upper=None), None, conclusion=failed) == "does not meet"
+    invented = PASSED.model_copy(update={"quote": "The unit was excellent"})
+    assert verdict(None, None, conclusion=invented) == "insufficient evidence"
 
 
-def test_a_report_that_contradicts_its_numbers_is_flagged():
-    e = Extraction(
-        requirement=need(), result=got(9, "mmHg", conclusion="passed"), same_thing=True, missing=""
-    )
-    finding = compare(e, PASSAGES)
+def test_numbers_win_over_the_reports_conclusion():
+    finding = compare(extraction(need(), got(9, "mmHg"), conclusion=PASSED), PASSAGES)
     assert finding.verdict == "does not meet" and finding.warnings
+
+
+def test_a_quote_may_skip_words_but_not_add_any():
+    skipped = got(0.39, "kPa", quote="The pressure [...] 0.39 kPa")
+    assert verdict(need(), skipped) == "meets"
+    added = got(0.39, "kPa", quote="The pressure ... 0.38 kPa")
+    assert verdict(need(), added) == "insufficient evidence"
 
 
 def test_synthetic_labels_follow_from_the_limits():
@@ -158,6 +170,7 @@ def test_runner_scores_each_set_apart(tmp_path, monkeypatch):
                     requirement=need(**quotes[0]),
                     result=got(0.39, "kPa", **quotes[1]),
                     same_thing=True,
+                    conclusion=None,
                     missing="",
                 )
             return Reply(output, "fake", 10, 5, 0.1)

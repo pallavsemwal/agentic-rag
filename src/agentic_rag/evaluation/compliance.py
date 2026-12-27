@@ -12,7 +12,8 @@ Two ways to get the passages:
 
 A synthetic report is always handed over, as a user would, and is never in the search index.
 Real, synthetic and revision cases are scored apart, because they show different things.
-Three verdicts are possible, so always saying "pass" is not a neutral guess: the errors that count
+The "real-2" cases were written after the first run on "real" had led to a change in the extraction,
+so they are the fair test of that change. Three verdicts are possible, so always saying "pass" is not a neutral guess: the errors that count
 most are failures that are passed.
 """
 
@@ -30,7 +31,7 @@ from .agent import Store, StoredLLM, StoredSearch
 from .answers import mean
 from .questions import Evidence, Question, relevant_chunks
 
-SETS = ("synthetic", "revisions", "real")  # files in --cases
+SETS = ("synthetic", "revisions", "real", "real-2")  # files in --cases
 DECIDE = {"code": check, "direct": judge_directly}
 SHORT = {"meets": "pass", "does not meet": "fail", "insufficient evidence": "insufficient"}
 

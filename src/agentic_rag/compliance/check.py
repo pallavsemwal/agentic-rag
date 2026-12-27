@@ -9,6 +9,9 @@ cannot happen, and every verdict can be traced to two quotes.
     insufficient evidence   the limit or the result is missing, is about something else,
                             or its unit cannot be compared
 
+Many reports only say that a part "stayed within specification". Then there is nothing to compare,
+and the report's own conclusion is used and named as such. Numbers win over that conclusion.
+
 `judge_directly` lets the model decide alone. It is the alternative this is measured against.
 A failure is a finding for an engineer, not a verdict: NASA standards allow approved tailoring.
 """
@@ -42,8 +45,11 @@ result. You do not judge whether it is met, and you do not convert units.
 
 {RULES}
 - Copy numbers and units as written. Copy each quote word for word from one passage.
-- If the requirement or the result is not in the passages, return null for it and say in \
-"missing" what is absent. Never fill a gap with a value for something else."""
+- If the requirement or the result is not in the passages as numbers, return null for it and say in \
+"missing" what is absent. Never fill a gap with a value for something else.
+- "conclusion" is what a report itself states about the question, such as "stayed within \
+specification" or "went above the maximum". Give it whether or not there are numbers. Return null \
+if the statement is about another item, quantity, condition or revision."""
 
 DIRECT = f"""\
 You check compliance on NASA documents: does the reported result meet the requirement?
@@ -70,15 +76,17 @@ class Requirement(BaseModel):
 class Result(BaseModel):
     passage: int = Field(description="Number of the passage that reports it")
     quote: str = Field(description="The words that report the result")
-    low: float | None = Field(
-        description="The value, or the low end if a range or a statistical bound is reported. "
-        "Null if the result is not a number"
+    low: float = Field(
+        description="The value, or the low end if a range or a statistical bound is reported"
     )
-    high: float | None = Field(description="The value again, or the high end of the range")
+    high: float = Field(description="The value again, or the high end of the range")
     unit: str
-    conclusion: Literal["passed", "failed", "not stated"] = Field(
-        description="What the report itself concludes about this requirement"
-    )
+
+
+class Conclusion(BaseModel):
+    passage: int = Field(description="Number of the passage that states it")
+    quote: str = Field(description="The words in which the report concludes")
+    outcome: Literal["within limits", "outside limits"]
 
 
 class Extraction(BaseModel):
@@ -87,6 +95,7 @@ class Extraction(BaseModel):
     same_thing: bool = Field(
         description="True if the result is for the item, quantity and condition of the requirement"
     )
+    conclusion: Conclusion | None
     missing: str = Field(description="What is absent, or an empty string")
 
 
@@ -110,10 +119,14 @@ def squash(text: str) -> str:
 
 
 def in_passage(quote: str, number: int, passages: list[Passage]) -> bool:
-    if not 1 <= number <= len(passages) or not squash(quote):
+    """Every part of the quote is there. Models mark what they skip in a table with dots."""
+    parts = [squash(part) for part in re.split(r"\[?(?:\.\.\.|…)\]?", quote)]
+    parts = [part for part in parts if part]
+    if not 1 <= number <= len(passages) or not parts:
         return False
     p = passages[number - 1]
-    return squash(quote) in squash(" ".join([p.document, *p.path, p.text]))
+    text = squash(" ".join([p.document, *p.path, p.text]))
+    return all(part in text for part in parts)
 
 
 def prompt(question: str, passages: list[Passage]) -> str:
@@ -124,30 +137,36 @@ def prompt(question: str, passages: list[Passage]) -> str:
 def compare(e: Extraction, passages: list[Passage]) -> Finding:
     need, got = e.requirement, e.result
 
-    def insufficient(reason: str) -> Finding:
+    said = e.conclusion
+    if said and not in_passage(said.quote, said.passage, passages):
+        said = None
+    stated: Verdict | None = None
+    if said:
+        stated = "meets" if said.outcome == "within limits" else "does not meet"
+
+    def without_numbers(reason: str) -> Finding:
+        if stated and said:
+            words = f'the report concludes: "{said.quote}". Not compared: {reason}'
+            return Finding(stated, words, e)
         return Finding("insufficient evidence", reason, e)
 
-    if not need or not got:
-        absent = "requirement" if not need else "result"
-        return insufficient(e.missing or f"no {absent} found")
+    if not need or not got or (need.lower is None and need.upper is None):
+        absent = "result" if need and not got else "requirement"
+        return without_numbers(e.missing or f"no {absent} found as a number")
     if not e.same_thing:
-        return insufficient(e.missing or "the result is for something else than the requirement")
+        return without_numbers(e.missing or "the result is for something else")
     for name, part in (("requirement", need), ("result", got)):
         if not in_passage(part.quote, part.passage, passages):
-            return insufficient(f"the quoted {name} is not in the passage")
-    values = [v for v in (got.low, got.high) if v is not None and math.isfinite(v)]
-    if not values or (need.lower is None and need.upper is None):
-        # A requirement without a number, such as "shall pass test RE102".
-        if got.conclusion == "not stated":
-            return insufficient("no numbers to compare, and the report draws no conclusion")
-        verdict = "meets" if got.conclusion == "passed" else "does not meet"
-        return Finding(verdict, "the report's own conclusion, nothing to compare", e)
+            return without_numbers(f"the quoted {name} is not in the passage")
+    values = [v for v in (got.low, got.high) if math.isfinite(v)]
+    if not values:
+        return without_numbers("no value reported")
     try:
         low, high = (
             convert(v, got.unit, need.unit, need.difference) for v in (min(values), max(values))
         )
     except UnknownUnit as error:
-        return insufficient(str(error))
+        return without_numbers(str(error))
 
     margins = []
     if need.lower is not None:
@@ -176,9 +195,8 @@ def compare(e: Extraction, passages: list[Passage]) -> Finding:
     finding = Finding(
         verdict, f"reported {reported} {need.unit}, required {limits} {need.unit}", e, margin
     )
-    said = {"passed": "meets", "failed": "does not meet"}.get(got.conclusion)
-    if said and said != verdict:
-        finding.warnings.append(f"the report concludes that it {got.conclusion}")
+    if stated and stated != verdict and said:
+        finding.warnings.append(f'the report concludes otherwise: "{said.quote}"')
     return finding
 
 
