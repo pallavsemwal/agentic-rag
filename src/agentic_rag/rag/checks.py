@@ -94,8 +94,16 @@ class Quantity:
 
 
 def clean(text: str) -> str:
+    """One way of writing for dashes, units and powers, including LaTeX such as
+    "$12 \\times 10^{-6}/\\text{K}$", which models sometimes write."""
+    text = re.sub(r"\\(?:text|mathrm)\s*\{([^}]*)\}", r"\1", text)
+    text = re.sub(r"\^\s*\{?\s*\\circ\s*\}?\s*", "°", text).replace("\\times", "×")
+    text = re.sub(r"\$(?=\s*×)", "", text)  # but not the $ of a price
+    text = re.sub(r"\^\s*\{([^}]*)\}", r"^\1", text)
     text = re.sub(r"(?<=10)([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)", lambda m: "^" + m[1].translate(SUPERSCRIPT), text)
-    return DASHES.sub("-", text).replace("µ", "μ").replace("º", "°")
+    text = DASHES.sub("-", text).replace("µ", "μ").replace("º", "°")
+    text = re.sub(r"(?<=\d) \$?(?=10\^)", " × ", text)  # "12 10^-6", with the sign lost
+    return re.sub(r"(?<=[A-Za-z])\^[-+]?\d+", "", text)  # the -1 of K^-1 is part of a unit
 
 
 def claims(answer: str) -> list[str]:

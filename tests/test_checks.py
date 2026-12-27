@@ -30,6 +30,7 @@ def test_claims_keep_decimals_and_abbreviations_whole():
         ("at −55 °C", [(-55, "°c")]),
         ("a 10-percent margin", [(10, "percent")]),
         ("12 × 10⁻⁶ per K", [(12e-6, "")]),
+        (r"$12 \times 10^{-6} \text{ K}^{-1}$", [(12e-6, "k")]),
         ("H4RG-20663 in Table 4 [2], (1, 3)", []),
         ("NASA-STD-5019 page 12 and Change 3", []),
     ],
@@ -49,6 +50,9 @@ def test_quantities(text, expected):
         ("2.5 milliohms", "Resistance, mΩ\n2.5"),  # table cell without a unit
         ("14 × 10⁻⁶/°C", "Expansion ×10–6/°C\nInconel 718 14"),  # power in the table heading
         ("Section 4.2 asks for 3 dB", "a 3 dB margin"),
+        ("12 10^-6/K^-1", "CTE 12 × 10⁻⁶ /K"),
+        (r"12 $\times 10^{-6} / \text{K}^{-1}$", "CTE 12 × 10⁻⁶ /K"),
+        (r"14 $\times 10^{-6}/^\circ\text{C}$", "Expansion ×10–6/°C\nInconel 718 14"),
     ],
 )
 def test_supported_numbers(claim, source):
