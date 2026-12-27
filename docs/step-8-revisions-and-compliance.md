@@ -105,6 +105,10 @@ different things. "Real" means passages from real NASA reports.
 - Neither real set is unseen any more. A further change needs new cases.
 - No failure passed in 65 cases still allows a true rate of up to about 5%, and 41 of the 65 are synthetic.
 - The wrong-edition search was measured on standards with clean metadata. It relies on that metadata.
+- Reporting conflicts between documents, which the plan listed, is only partly done. A check warns when a
+  report's numbers and its own conclusion disagree. Nothing looks for documents that contradict each
+  other, and the question about the contradiction inside NASA-STD-7002 (18 °F or 50 °F) was answered
+  wrongly in the last run.
 - A failed check is a finding for an engineer. NASA standards allow approved exceptions.
 
 A check with both ways uses about 6,700 input tokens with search, about $2.70 per 1,000 checks at the price
