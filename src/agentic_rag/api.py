@@ -3,6 +3,7 @@
 Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and RAG_PASSAGES.
 Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
 hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
+RAG_REVISIONS=1 searches the revision of a standard that the question means, see rag/revisions.py.
 RAG_REVIEWER ("provider:model") adds a second reading of each answer by that model.
 RAG_AGENT=1 lets the model split a question into searches, and search once more if the answer has a
 problem. It was measured with hybrid search, Gemini and a reviewer, see docs/step-7-agent.md.
@@ -21,6 +22,7 @@ from .llm import LLMError, connect
 from .rag.answer import Answerer
 from .rag.hybrid import from_folder
 from .rag.passages import KeywordSearch, load
+from .rag.revisions import Register, RevisionSearch
 
 logger = logging.getLogger("agentic_rag.api")
 
@@ -52,12 +54,15 @@ class Answered(BaseModel):
 
 
 def from_environment() -> Answerer | Agent:
-    passages = load(Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000")))
+    slice_dir = Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000"))
+    passages = load(slice_dir)
     llm = connect(os.environ.get("RAG_MODEL", "local:qwen3-4b"))
     search = KeywordSearch(passages)
     if vectors := os.environ.get("RAG_VECTORS"):
         reranker = os.environ.get("RAG_RERANKER", "bge-reranker-v2-m3")
         search = from_folder(passages, Path(vectors), reranker)
+    if os.environ.get("RAG_REVISIONS", "0") == "1":
+        search = RevisionSearch(search, Register.load(slice_dir)).with_titles(passages)
     reviewer = os.environ.get("RAG_REVIEWER")
     k = int(os.environ.get("RAG_PASSAGES", "8"))
     reviewer = connect(reviewer) if reviewer else None
