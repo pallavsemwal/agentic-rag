@@ -1,0 +1,86 @@
+[
+ {
+  "labels": "all",
+  "judge": "rules",
+  "answers": 50,
+  "agree": 27,
+  "kappa": 0.08,
+  "kappa_interval": [
+   -0.172,
+   0.333
+  ],
+  "both_wrong": 9,
+  "only_judge_says_wrong": 16,
+  "only_person_says_wrong": 7
+ },
+ {
+  "labels": "all",
+  "judge": "review",
+  "answers": 50,
+  "agree": 30,
+  "kappa": 0.081,
+  "kappa_interval": [
+   -0.189,
+   0.369
+  ],
+  "both_wrong": 6,
+  "only_judge_says_wrong": 10,
+  "only_person_says_wrong": 10
+ },
+ {
+  "labels": "all",
+  "judge": "rules against review",
+  "answers": 50,
+  "agree": 37,
+  "kappa": 0.48,
+  "kappa_interval": [
+   0.268,
+   0.709
+  ],
+  "both_wrong": 14,
+  "only_judge_says_wrong": 2,
+  "only_person_says_wrong": 11
+ },
+ {
+  "labels": "not discussed",
+  "judge": "rules",
+  "answers": 47,
+  "agree": 25,
+  "kappa": 0.039,
+  "kappa_interval": [
+   -0.223,
+   0.289
+  ],
+  "both_wrong": 7,
+  "only_judge_says_wrong": 15,
+  "only_person_says_wrong": 7
+ },
+ {
+  "labels": "not discussed",
+  "judge": "review",
+  "answers": 47,
+  "agree": 28,
+  "kappa": 0.013,
+  "kappa_interval": [
+   -0.265,
+   0.29
+  ],
+  "both_wrong": 4,
+  "only_judge_says_wrong": 9,
+  "only_person_says_wrong": 10
+ },
+ {
+  "labels": "not discussed",
+  "judge": "rules against review",
+  "answers": 47,
+  "agree": 34,
+  "kappa": 0.431,
+  "kappa_interval": [
+   0.183,
+   0.661
+  ],
+  "both_wrong": 11,
+  "only_judge_says_wrong": 2,
+  "only_person_says_wrong": 11
+ }
+]

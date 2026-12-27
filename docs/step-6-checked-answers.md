@@ -1,6 +1,6 @@
 # Step 6: checking answers against their sources
 
-**Result:** a second reading by Gemini 3.5 Flash-Lite, which also sees the question, cuts wrong
+**Result, by our automatic rules:** a second reading by Gemini 3.5 Flash-Lite, which also sees the question, cuts wrong
 answers among those shown from 25.6% to 12.7%. It withholds 24% of answers. Two published
 fact-checking models hardly help here, because our wrong answers are mostly *in the source*. They
 answer a different question from the one that was asked.
@@ -82,6 +82,39 @@ Revision B with Change 3". Our rules look for the key facts and miss a wrong sta
 - Four of the six are from Qwen3 4B with the new search. Its 75% in step 5 is an upper bound, and
   67% is closer. Both Gemini scores are unaffected by this reading.
 
+## Agreement with a person
+
+Pallav labelled 50 answers without seeing the scores: 25 that the rules call wrong and 25 they call
+right. "Right" here means that the answer fully answers the question.
+
+| Judge | Agrees with the labels | Kappa | 95% interval |
+|---|---|---|---|
+| Rules | 27 of 50 | 0.08 | -0.17 to 0.33 |
+| Gemini review | 30 of 50 | 0.08 | -0.19 to 0.37 |
+
+**This is close to chance, so the automatic scores are not confirmed.** Measured with these labels,
+the review hardly helps: 16 of the 50 answers are wrong before it (32%) and 10 of the 34 it lets through
+(29%). The figures at the top of this page hold only if the rules are right.
+
+I read all 23 disagreements between the rules and the labels. The labels do not show that the rules are
+wrong either, for three reasons:
+
+- **The page left out the reference answer.** An answer that quotes an older revision, or 17 to
+  19 days where the report recommends 15 to 18, looks right from its own passages. That was a mistake in
+  how I set the labelling up.
+- **Some labels go against the page's own criteria.** For example, an answer about another detector and an
+  answer that says "we cannot determine" are marked as answering the question. Some complete
+  answers are marked "Partly".
+- **Some rules are too strict.** "There is no requirement for CDS noise" is right, but fails because
+  the model did not also set its verdict to "insufficient".
+
+The labels do support one finding: 21 of the 25 answers that the rules call wrong are marked as fully
+supported by their passages. Our errors are mostly not invented facts.
+
+A second round shows the reference answer beside the 23 disputed answers and 7 undisputed ones, mixed. It
+also asks whether the reference is right. Three answers were discussed with Claude before they were
+labelled; without them the kappas are 0.04 and 0.01.
+
 ## Multi-document summaries
 
 Six topics, up to 6 documents and 18 passages each, written by Gemini Flash-Lite in two ways:
@@ -104,8 +137,7 @@ a trial, not a measurement.
 
 ## Limits
 
-- The rules label right and wrong, not a person. The 50 answers for hand labelling are drawn
-  (`eval/labels/key.jsonl`); agreement with them is still to be measured.
+- The rules label right and wrong, and a first round of hand labels does not confirm them (see above).
 - Flash-Lite reviews its own answers in three of five runs. It flagged 9 of 21 wrong answers there and
   29 of 40 of Qwen's. Its own mistakes may also just be harder to see. A different reviewer was not
   tested.
