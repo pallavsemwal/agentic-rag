@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.168.4",
     "uvicorn>=0.58.0",
     "pydantic>=2.14.4",
+    "langgraph>=1",
 ]
 
 [dependency-groups]
@@ -38,6 +39,7 @@ rag-rescore = "agentic_rag.evaluation.rescore:main"
 rag-checks = "agentic_rag.evaluation.checks:main"
 rag-coverage = "agentic_rag.evaluation.coverage:main"
 rag-summaries = "agentic_rag.evaluation.summaries:main"
+rag-agent = "agentic_rag.evaluation.agent:main"
 rag-sample = "agentic_rag.evaluation.sample:main"
 rag-agreement = "agentic_rag.evaluation.agreement:main"
 rag-neural-job = "agentic_rag.search.job:main"
