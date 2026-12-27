@@ -1,4 +1,5 @@
-"""HTTP API: POST /ask returns a cited answer, GET /health says whether it is ready.
+"""HTTP API: POST /ask returns a cited answer, POST /check compares a report with a requirement,
+GET /health says whether it is ready.
 
 Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and RAG_PASSAGES.
 Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
@@ -18,17 +19,25 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .agent import Agent, Outcome
+from .compliance.check import check_twice
 from .llm import LLMError, connect
 from .rag.answer import Answerer
 from .rag.hybrid import from_folder
-from .rag.passages import KeywordSearch, load
+from .rag.passages import KeywordSearch, Passage, load
 from .rag.revisions import Register, RevisionSearch
 
 logger = logging.getLogger("agentic_rag.api")
+CHECK_PASSAGES = 8
 
 
 class Ask(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
+
+
+class Check(Ask):
+    report: str | None = Field(
+        default=None, max_length=20_000, description="Report text to check, if it is not indexed"
+    )
 
 
 class Citation(BaseModel):
@@ -51,6 +60,24 @@ class Answered(BaseModel):
     searches: list[str] = Field(description="Queries that were searched")
     search_seconds: float
     llm_seconds: float
+
+
+class Checked(BaseModel):
+    verdict: str = Field(description='"needs a person" if the two ways of checking disagree')
+    reason: str
+    warnings: list[str]
+    passages: list[Citation] = Field(description="What was read, the submitted report left out")
+
+
+def citation(p: Passage) -> Citation:
+    return Citation(
+        document=p.document,
+        section=p.path,
+        first_page=p.first_page,
+        last_page=p.last_page,
+        url=p.url,
+        text=p.text,
+    )
 
 
 def from_environment() -> Answerer | Agent:
@@ -100,21 +127,31 @@ def create_app(build=from_environment) -> FastAPI:
             supported=a.supported,
             problems=a.problems,
             verdict=a.verdict,
-            citations=[
-                Citation(
-                    document=p.document,
-                    section=p.path,
-                    first_page=p.first_page,
-                    last_page=p.last_page,
-                    url=p.url,
-                    text=p.text,
-                )
-                for p in a.citations
-            ],
+            citations=[citation(p) for p in a.citations],
             model=a.model,
             searches=searches,
             search_seconds=a.search_seconds,
             llm_seconds=a.llm_seconds,
+        )
+
+    @app.post("/check")
+    def check(body: Check, request: Request) -> Checked:
+        answerer = request.app.state.answerer
+        found = answerer.search.search(body.question, CHECK_PASSAGES)
+        report = []
+        if body.report:
+            title = "Test report under review, submitted by the user"
+            report = [Passage("report", "report", title, [], body.report, 1, 1, "")]
+        try:
+            f = check_twice(answerer.llm, body.question, [*report, *found])
+        except LLMError as e:
+            logger.error("LLM call failed: %s", e)
+            raise HTTPException(503 if e.retryable else 502, "The language model failed") from e
+        return Checked(
+            verdict=f.verdict,
+            reason=f.reason,
+            warnings=f.warnings,
+            passages=[citation(p) for p in found],
         )
 
     return app
