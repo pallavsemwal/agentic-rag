@@ -34,8 +34,9 @@ about a question.
 
 ## What it does to the scores
 
-Saved answers were scored again. Answers to the two reworded questions no longer fit, so "after" covers the
-other 58 questions (50 with an answer in the corpus).
+Saved answers were scored again. For step 7, Gemini also answered the two reworded questions, so all 60 count.
+For steps 4 to 6 the old answers to those two no longer fit, so "after" covers the other 58 questions (50
+with an answer in the corpus).
 
 | Score | Before | After |
 |---|---|---|
@@ -44,13 +45,17 @@ other 58 questions (50 with an answer in the corpus).
 | Gemini, gain from the chosen search | 26 points (13 to 39) | 20 points (8 to 32) |
 | Qwen3 4B, right with keyword search, then the chosen search | 52%, 75% | 52%, 78% |
 | Wrong among shown, before and after the review (step 6) | 25.6%, 12.7% | 25.9%, 13.3% |
-| Handled correctly, fixed search (step 7, two runs) | 45 and 48 of 60 | 44 and 46 of 58 |
-| Handled correctly, the kept agent (step 7, two runs) | 55 and 53 of 60 | 54 and 52 of 58 |
-| Gain from the agent | 12.5 points (5.8 to 20.8) | 13.8 points (6.0 to 22.4) |
+| Handled correctly, fixed search (step 7, two runs) | 45 and 48 of 60 | 45 and 48 of 60 |
+| Handled correctly, the kept agent (step 7, two runs) | 55 and 53 of 60 | 55 and 54 of 60 |
+| Gain from the agent | 12.5 points (5.8 to 20.8) | 13.3 points (5.8 to 21.7) |
+| Wrong among shown, the kept agent | 8 of 98 | 6 of 97 |
 
 **No decision changes.** Gemini's gain from the new search is smaller than reported. The rules were changed after
 seeing the marks, so comparing the new rules with those same marks would prove nothing. The agreement
 figures in step 6 therefore stay those of the old rules.
 
 The reports of steps 4 to 7 keep the figures of their time. The files in `eval/results/step-4`, `step-5` and
-`step-6/coverage.json` hold the new scores.
+`step-6/coverage.json` and `step-7` hold the new scores.
+
+One thing stood out for step 8: the kept agent shows about 49 answers per run, and 15 of them cite a superseded or
+draft revision that the question did not ask for.

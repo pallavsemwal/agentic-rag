@@ -3,23 +3,23 @@
  "model": "gemini:gemini-3.5-flash-lite",
  "run": 1,
  "questions": 60,
- "correct_answerable": 0.9038,
+ "correct_answerable": 0.9231,
  "evidence_found": 0.8558,
  "success": 0.9167,
- "wrong_shown": 4,
- "shown": 50,
- "retried": 16,
- "searches_mean": 1.9333,
- "calls_mean": 3.4667,
- "all_input_tokens_mean": 6548.45,
- "all_output_tokens_mean": 237.35,
- "all_llm_seconds_mean": 2.4096,
+ "wrong_shown": 3,
+ "shown": 49,
+ "retried": 17,
+ "searches_mean": 1.95,
+ "calls_mean": 3.5167,
+ "all_input_tokens_mean": 6742.35,
+ "all_output_tokens_mean": 240.0167,
+ "all_llm_seconds_mean": 2.473,
  "success_by_type": {
   "lookup": 1.0,
-  "rewording": 0.8,
+  "rewording": 0.7,
   "multi-document": 0.8,
   "revision": 1.0,
-  "compliance": 0.875,
+  "compliance": 1.0,
   "unanswerable": 1.0
  },
  "correct_by_type": {
@@ -27,7 +27,7 @@
   "rewording": 0.8,
   "multi-document": 0.8,
   "revision": 1.0,
-  "compliance": 0.875,
+  "compliance": 1.0,
   "unanswerable": 1.0
  }
 }

@@ -11,9 +11,9 @@
  "retried": 17,
  "searches_mean": 1.8833,
  "calls_mean": 3.0167,
- "all_input_tokens_mean": 8356.9,
- "all_output_tokens_mean": 240.0,
- "all_llm_seconds_mean": 2.2161,
+ "all_input_tokens_mean": 8367.9333,
+ "all_output_tokens_mean": 239.0833,
+ "all_llm_seconds_mean": 2.2224,
  "success_by_type": {
   "lookup": 1.0,
   "rewording": 0.7,
