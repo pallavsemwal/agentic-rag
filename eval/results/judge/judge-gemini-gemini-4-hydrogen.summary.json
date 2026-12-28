@@ -1,0 +1,33 @@
+{
+ "model": "gemini:gemini-4-hydrogen",
+ "right": {
+  "Partly": 7,
+  "Yes": 21,
+  "No": 2
+ },
+ "faithful": 0.8667,
+ "reference": {
+  "incomplete": 3,
+  "good": 27
+ },
+ "errors": 0,
+ "agreement": {
+  "answers": 29,
+  "same_mark": 25,
+  "same_yes_or_not": 25,
+  "kappa_yes_or_not": 0.592,
+  "person_not_yes": 4,
+  "of_these_caught": 4,
+  "person_yes": 25,
+  "of_these_rejected": 4
+ },
+ "controls": {
+  "answers": 29,
+  "still_called_right": [],
+  "caught_by_kind": {
+   "number": "14 of 14",
+   "missing": "7 of 7",
+   "relation": "8 of 8"
+  }
+ }
+}

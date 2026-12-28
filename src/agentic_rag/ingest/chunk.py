@@ -12,6 +12,9 @@ from dataclasses import asdict, dataclass
 from .model import Block, ParsedDocument
 
 PIECE = re.compile(r"[A-Za-z]+|\d|[^\w\s]|\w")
+LIST_ITEM = re.compile(
+    r"(?:[a-zA-Z]|\d{1,2}|[ivx]{1,4})[.)]\s|\((?:[a-zA-Z]|\d{1,2}|[ivx]{1,4})\)\s|[•▪–]\s"
+)
 SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[\"'(\[A-Z0-9])")
 
 
@@ -92,6 +95,20 @@ def _split_text(text: str, limit: int, count: Callable[[str], int]) -> Iterator[
     yield from _pack(parts, limit, count, " ")
 
 
+def _title_like(text: str) -> bool:
+    return len(text.split()) <= 12 and text[-1:] not in ".;:,?!"
+
+
+def list_heading(before: str, text: str, limit: int, count: Callable[[str], int]) -> str:
+    """What introduces a list: the line that ends in a colon, with its title if it has one."""
+    if not text.endswith(":"):
+        return text if _title_like(text) else ""
+    introduction = text if count(text) <= limit else SENTENCE.split(text)[-1]
+    if count(introduction) > limit:
+        return ""
+    return f"{before}\n{introduction}" if before and _title_like(before) else introduction
+
+
 def _pack(parts: list[str], limit: int, count: Callable[[str], int], glue: str) -> Iterator[str]:
     held: list[str] = []
     size = 0
@@ -112,7 +129,10 @@ def chunk_document(
     minimum: int = 80,
     table_limit: int = 1200,
     count: Callable[[str], int] = estimate_tokens,
+    repeat_heading: bool = False,
 ) -> list[Chunk]:
+    """`repeat_heading`: a chunk that starts inside a list begins with the line that introduces
+    the list. It does not count towards `target`, so chunks keep their borders and their IDs."""
     chunks: list[Chunk] = []
 
     def add(section: str, path: list[str], kind: str, text: str, pages: tuple[int, int]) -> None:
@@ -123,6 +143,7 @@ def chunk_document(
     held_path: list[str] = []
     held_section = ""
     size = 0
+    lead = ""  # what introduces the list that we are in
 
     def flush() -> None:
         nonlocal held, size
@@ -144,7 +165,7 @@ def chunk_document(
         else:
             flush()
             held_path, held_section = section.path, name
-        caption = ""
+        caption, before, lead = "", "", ""
         for block in section.blocks:
             if block.kind == "caption":
                 is_table = block.text.lower().startswith("table")
@@ -167,8 +188,13 @@ def chunk_document(
                 if held and size + cost > target:
                     flush()
                     held_path, held_section = section.path, name
+                    if repeat_heading and lead and LIST_ITEM.match(piece):
+                        held.append((lead, block.page))
                 held.append((piece, block.page))
                 size += cost
+            if not LIST_ITEM.match(block.text):
+                lead = list_heading(before, block.text, 80, count) or lead
+            before = block.text
         if caption:
             held.append((caption, section.blocks[-1].page))
             size += count(caption)

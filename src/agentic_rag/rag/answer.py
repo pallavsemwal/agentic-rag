@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from ..llm import LLM, LLMError
 from .checks import missing_items, unsupported_numbers
 from .passages import Passage
-from .review import review
+from .review import check_facts, review
 
 SYSTEM = """\
 You answer questions about NASA technical reports and standards, using only the numbered \
@@ -26,6 +26,16 @@ and say in one sentence what is missing. A passage about a similar item is not a
 value with the limit, then use "pass" or "fail". Use "insufficient" if the passages lack the \
 requirement or the result. For every other question use "not applicable".
 - Answer in one to three sentences."""
+
+COMPLETE = SYSTEM.replace(
+    "- Answer in one to three sentences.",
+    """\
+- Answer completely. Give every condition, exception, trigger and limit that the passages attach \
+to what is asked. Say whether several requirements apply together or are alternatives.
+- If a value depends on a condition, say which value belongs to which condition. If the passages \
+do not cover the condition that the question names, say so.
+- Leave out what was not asked. Use as few sentences as that allows.""",
+)
 
 
 class Draft(BaseModel):
@@ -70,7 +80,7 @@ def prompt(question: str, passages: list[Passage]) -> str:
     return f"Passages:\n\n{shown or '(none found)'}\n\nQuestion: {question}"
 
 
-def problems(answer: Answer, reviewer: LLM | None = None) -> list[str]:
+def problems(answer: Answer, reviewer: LLM | None = None, checklist: bool = False) -> list[str]:
     """Reasons not to trust an answer: named items and numbers by rule, then a second reading."""
     if not answer.answered:
         return []
@@ -78,8 +88,11 @@ def problems(answer: Answer, reviewer: LLM | None = None) -> list[str]:
     wrong = unsupported_numbers(answer.text, answer.question, answer.citations)
     found += [f"not in the cited passages: {number}" for number in wrong]
     if reviewer:
+        read = (reviewer, answer.question, answer.text, answer.passages)
         try:
-            verdict = review(reviewer, answer.question, answer.text, answer.passages).output
+            if checklist:
+                return found + [f"review: {p}" for p in check_facts(*read).output.problems()]
+            verdict = review(*read).output
         except LLMError:  # an answer that was not reviewed must not pass as one that was
             return [*found, "review failed"]
         if verdict.problem != "none":
@@ -88,10 +101,22 @@ def problems(answer: Answer, reviewer: LLM | None = None) -> list[str]:
 
 
 class Answerer:
-    """`reviewer` is best a different model from `llm`. A model is lenient with its own answers."""
+    """`reviewer` is best a different model from `llm`. A model is lenient with its own answers.
 
-    def __init__(self, search: Search, llm: LLM, k: int = 8, reviewer: LLM | None = None):
+    `complete` asks for every condition and exception. `checklist` makes the reviewer go through
+    the facts one by one, instead of giving one verdict."""
+
+    def __init__(
+        self,
+        search: Search,
+        llm: LLM,
+        k: int = 8,
+        reviewer: LLM | None = None,
+        complete: bool = False,
+        checklist: bool = False,
+    ):
         self.search, self.llm, self.k, self.reviewer = search, llm, k, reviewer
+        self.system, self.checklist = COMPLETE if complete else SYSTEM, checklist
 
     def ask(self, question: str) -> Answer:
         started = time.perf_counter()
@@ -99,7 +124,7 @@ class Answerer:
         return self.ask_over(question, passages, time.perf_counter() - started)
 
     def ask_over(self, question: str, passages: list[Passage], search_seconds: float = 0) -> Answer:
-        reply = self.llm.generate(SYSTEM, prompt(question, passages), Draft)
+        reply = self.llm.generate(self.system, prompt(question, passages), Draft)
         draft = reply.output
         numbers = list(dict.fromkeys(draft.citations))
         valid = [n for n in numbers if 1 <= n <= len(passages)]
@@ -117,5 +142,5 @@ class Answerer:
             search_seconds,
             reply.seconds,
         )
-        answer.problems = problems(answer, self.reviewer)
+        answer.problems = problems(answer, self.reviewer, self.checklist)
         return answer

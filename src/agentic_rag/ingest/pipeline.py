@@ -16,7 +16,7 @@ def key(doc: Document) -> str:
     return Path(doc.path).stem if doc.source == "standards" else doc.doc_id
 
 
-def _parse(job: tuple[str, str, int | None]) -> tuple[str, dict | None, str]:
+def parse_file(job: tuple[str, str, int | None]) -> tuple[str, dict | None, str]:
     path, doc_id, max_pages = job
     try:
         parser = plaintext if path.endswith(".txt") else pdfium
@@ -47,12 +47,25 @@ def run(
     parsed: dict[str, ParsedDocument] = {}
     failures: dict[str, str] = {}
     with ProcessPoolExecutor(workers) as pool:
-        for doc_id, result, error in pool.map(_parse, jobs):
+        for doc_id, result, error in pool.map(parse_file, jobs):
             if result is None:
                 failures[doc_id] = error
             else:
                 parsed[doc_id] = ParsedDocument.from_dict(result)
     parse_seconds = time.perf_counter() - started
+    return build(by_key, parsed, out, failures, parse_seconds)
+
+
+def build(
+    by_key: dict[str, Document],
+    parsed: dict[str, ParsedDocument],
+    out: Path,
+    failures: dict[str, str],
+    parse_seconds: float = 0,
+    repeat_heading: bool = False,
+) -> dict:
+    """Everything after parsing: revisions, duplicates, chunks and the files of the slice."""
+    out.mkdir(parents=True, exist_ok=True)
     parsed = {k: parsed[k] for k in by_key if k in parsed}
 
     found = {}
@@ -110,7 +123,7 @@ def run(
                 row["record_ids"].append(by_key[other].doc_id)
         rows.append(row)
         if k not in duplicate_of:
-            chunks.extend(chunk.chunk_document(doc))
+            chunks.extend(chunk.chunk_document(doc, repeat_heading=repeat_heading))
     write_jsonl(out / "documents.jsonl", rows)
     write_jsonl(out / "parsed.jsonl", (d.to_dict() for d in parsed.values()))
     write_jsonl(out / "chunks.jsonl", (c.to_dict() for c in chunks))
@@ -122,7 +135,7 @@ def run(
         "documents": len(parsed),
         "failed": failures,
         "pages": pages,
-        "pages_per_second": round(pages / parse_seconds, 1),
+        "pages_per_second": round(pages / parse_seconds, 1) if parse_seconds else None,
         "cut_at_page_cap": sum(d.pages_read < d.pages for d in parsed.values()),
         "empty_pages": sum(d.empty_pages for d in parsed.values()),
         "documents_without_text": sum(len(d.text()) < 500 for d in parsed.values()),
