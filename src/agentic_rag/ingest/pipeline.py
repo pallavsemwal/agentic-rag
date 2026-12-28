@@ -53,6 +53,18 @@ def run(
             else:
                 parsed[doc_id] = ParsedDocument.from_dict(result)
     parse_seconds = time.perf_counter() - started
+    return build(by_key, parsed, out, failures, parse_seconds)
+
+
+def build(
+    by_key: dict[str, Document],
+    parsed: dict[str, ParsedDocument],
+    out: Path,
+    failures: dict[str, str],
+    parse_seconds: float = 0,
+) -> dict:
+    """Everything after parsing: revisions, duplicates, chunks and the files of the slice."""
+    out.mkdir(parents=True, exist_ok=True)
     parsed = {k: parsed[k] for k in by_key if k in parsed}
 
     found = {}
@@ -122,7 +134,7 @@ def run(
         "documents": len(parsed),
         "failed": failures,
         "pages": pages,
-        "pages_per_second": round(pages / parse_seconds, 1),
+        "pages_per_second": round(pages / parse_seconds, 1) if parse_seconds else None,
         "cut_at_page_cap": sum(d.pages_read < d.pages for d in parsed.values()),
         "empty_pages": sum(d.empty_pages for d in parsed.values()),
         "documents_without_text": sum(len(d.text()) < 500 for d in parsed.values()),

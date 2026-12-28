@@ -2,6 +2,7 @@
 
     python -m agentic_rag.ingest.stream choose --size 9400    write the list of new reports
     python -m agentic_rag.ingest.stream fetch --want 9000     may be stopped and run again
+    python -m agentic_rag.ingest.stream build --out slice-10000
 
 10,000 documents are about 26 GB of PDFs but only about 1 GB of parsed text. The manifest keeps
 the address and the hash of every file, so any PDF can be fetched again.
@@ -22,7 +23,7 @@ from ..corpus import manifest, ntrs
 from ..corpus.download import fetch
 from ..corpus.http import PoliteClient
 from .model import ParsedDocument
-from .pipeline import parse_file
+from .pipeline import build, key, parse_file
 
 SAVE_EVERY = 100  # documents in one file of parsed text
 
@@ -41,6 +42,23 @@ def load_parsed(folder: Path) -> Iterator[ParsedDocument]:
         with gzip.open(path, "rt", encoding="utf-8") as f:
             for line in f:
                 yield ParsedDocument.from_dict(json.loads(line))
+
+
+def build_slice(data: Path, name: str, base: Path, known: Path, out: Path) -> dict:
+    """The documents of a smaller slice, in the same order, followed by the new ones."""
+    by_key: dict[str, manifest.Document] = {}
+    for source in ("standards", "ntrs-pairs", "ntrs-mix"):
+        for doc in manifest.read(known / f"{source}.jsonl"):
+            if doc.status == "ok":
+                by_key.setdefault(key(doc), doc)
+    with (base / "parsed.jsonl").open(encoding="utf-8") as f:
+        parsed = {d.doc_id: d for d in map(ParsedDocument.from_dict, map(json.loads, f))}
+    by_key = {k: by_key[k] for k in parsed}
+    new = {d.doc_id: d for d in manifest.read(data / "manifests" / f"{name}.jsonl")}
+    failures = {k: d.error for k, d in new.items() if d.status == "failed"}
+    for d in load_parsed(data / "ingest" / "parsed" / name):
+        parsed[d.doc_id], by_key[d.doc_id] = d, new[d.doc_id]
+    return build(by_key, parsed, out, failures)
 
 
 class Stream:
@@ -123,7 +141,7 @@ class Stream:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rag-grow")
-    parser.add_argument("command", choices=["choose", "fetch"])
+    parser.add_argument("command", choices=["choose", "fetch", "build"])
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--name", default="ntrs-mix-10000")
     parser.add_argument("--known", type=Path, default=Path("manifests/slice-1000"))
@@ -132,10 +150,15 @@ def main() -> None:
     parser.add_argument("--want", type=int, default=9000)
     parser.add_argument("--minutes", type=float, default=600)
     parser.add_argument("--copy-to", type=Path)
+    parser.add_argument("--base", type=Path, default=Path("data/ingest/slice-1000"))
+    parser.add_argument("--out", default="slice-10000")
     args = parser.parse_args()
     if args.command == "choose":
         known = {d.doc_id for p in args.known.glob("*.jsonl") for d in manifest.read(p)}
         print(choose(args.data, args.name, args.size, args.seed, known))
+    elif args.command == "build":
+        out = args.data / "ingest" / args.out
+        print(json.dumps(build_slice(args.data, args.name, args.base, args.known, out), indent=1))
     else:
         stream = Stream(args.data, args.name, args.copy_to)
         print(json.dumps(stream.run(PoliteClient(), args.want, args.minutes * 60)))
