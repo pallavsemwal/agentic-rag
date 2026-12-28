@@ -14,14 +14,16 @@ import gzip
 import json
 import random
 import re
-from collections import defaultdict
+import zlib
+from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel
 
-from ..llm import LLMError, connect
-from ..rag.document_summary import BUDGET, DocumentSummariser, DocumentSummary
+from ..llm import LLM, LLMError, connect
+from ..rag.document_summary import BUDGET, DocumentSummariser
 from ..rag.passages import Passage, load, rows
 
 WHOLE = 200_000  # tokens; the free Gemini tier allows 250,000 a minute
@@ -30,15 +32,20 @@ SEEN = {"20010022739", "NASA-HDBK-5010-VOLUME_2__0"}
 JUDGE = """\
 You get the abstract of a document and two summaries, A and B, that were written without it.
 List the main statements of the abstract, at most 8, each as one short sentence. Leave out \
-statements on the background or on how the paper is organised. For each one say whether summary A \
-contains it and whether summary B contains it. A more general sentence that leaves out the finding \
-or value does not contain it."""
+background and how the paper is organised. For each one, copy the words of summary A that say the \
+same, or write "none", then do so for summary B. Then say for each summary whether it conveys the \
+statement: "yes" if it does in any wording, "partly" if it gives the subject but not the finding \
+or value, "no" if it is missing."""
+
+Conveys = Literal["yes", "partly", "no"]
 
 
 class Statement(BaseModel):
     statement: str
-    in_a: bool
-    in_b: bool
+    words_of_a: str
+    a: Conveys
+    words_of_b: str
+    b: Conveys
 
 
 class Statements(BaseModel):
@@ -71,8 +78,18 @@ def abstracts(metadata: Path, ids: set[str]) -> dict[str, str]:
     return found
 
 
-def text_of(s: DocumentSummary) -> str:
-    return "\n".join(f"- {p.text}" for p in s.points)
+def judge(llm: LLM, row: dict) -> list[tuple[str, str, str]]:
+    """Each statement of the abstract, and whether the whole and the picked summary convey it."""
+    ways = ["whole", "picked"]
+    if zlib.crc32(row["doc_id"].encode()) % 2:  # which one is A must not matter
+        ways.reverse()
+    a, b = ("\n".join(f"- {p['text']}" for p in row[way]["points"]) for way in ways)
+    user = f"Abstract:\n{row['abstract']}\n\nSummary A:\n{a}\n\nSummary B:\n{b}"
+    result = []
+    for s in llm.generate(JUDGE, user, Statements).output.statements:
+        found = dict(zip(ways, (s.a, s.b), strict=True))
+        result.append((s.statement, found["whole"], found["picked"]))
+    return result
 
 
 def main() -> None:
@@ -84,7 +101,17 @@ def main() -> None:
     parser.add_argument("--standards", type=int, default=5)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--judge-again", action="store_true", help="judge the summaries in --out")
     args = parser.parse_args()
+    llm = connect(args.model)
+    if args.judge_again:
+        results = list(rows(args.out))
+        for r in results:
+            r["statements"] = judge(llm, r) if r["abstract"] else []
+        lines = [json.dumps(r, ensure_ascii=False) + "\n" for r in results]
+        args.out.write_text("".join(lines), encoding="utf-8")
+        report(results)
+        return
     by_document: dict[str, list[Passage]] = defaultdict(list)
     for p in load(args.slice):
         by_document[p.doc_id].append(p)
@@ -100,7 +127,6 @@ def main() -> None:
     chosen = rng.sample([d for d in long if d in known], args.reports)
     chosen += rng.sample([d for d in long if d in current], args.standards)
     done = {r["doc_id"] for r in rows(args.out)} if args.out.exists() else set()
-    llm = connect(args.model)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("a", encoding="utf-8") as f:
         for doc_id in chosen:
@@ -113,14 +139,8 @@ def main() -> None:
                 whole = DocumentSummariser(llm, llm, WHOLE).summarise(passages)
                 picked = DocumentSummariser(llm, llm, BUDGET).summarise(passages)
                 row = {"doc_id": doc_id, "tokens": size[doc_id], "abstract": abstract}
-                row |= {"whole": asdict(whole), "picked": asdict(picked), "statements": []}
-                if abstract:
-                    first = rng.random() < 0.5  # which one is A must not matter
-                    a, b = (whole, picked) if first else (picked, whole)
-                    user = f"Abstract:\n{abstract}\n\nA:\n{text_of(a)}\n\nB:\n{text_of(b)}"
-                    for s in llm.generate(JUDGE, user, Statements).output.statements:
-                        w, p = (s.in_a, s.in_b) if first else (s.in_b, s.in_a)
-                        row["statements"].append([s.statement, w, p])
+                row |= {"whole": asdict(whole), "picked": asdict(picked)}
+                row["statements"] = judge(llm, row) if abstract else []
             except LLMError as e:
                 print(f"{doc_id}: {e}", flush=True)
                 continue
@@ -140,7 +160,7 @@ def report(results: list[dict]) -> None:
             f"{way}: {sum(len(r['points']) for r in runs)} points kept, "
             f"{sum(d.startswith('review') for d in dropped)} dropped by the review, "
             f"{sum(not d.startswith('review') for d in dropped)} by the rules; "
-            f"{sum(s[i] for s in statements)} statements found; "
+            f"statements conveyed: {dict(Counter(s[i] for s in statements))}; "
             f"{sum(r['input_tokens'] for r in runs) // len(runs)} tokens in, "
             f"{sum(r['llm_seconds'] for r in runs) / len(runs):.1f} s per document"
         )

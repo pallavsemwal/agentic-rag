@@ -13,6 +13,7 @@ search and requirement checks. Built step by step, with each design choice teste
 - [Step 7: an agent that splits questions and searches again](docs/step-7-agent.md), with [a diagram of the loop](docs/agent-diagram/index.html)
 - [Step 8: document revisions and compliance checks](docs/step-8-revisions-and-compliance.md)
 - [Step 9: size and cost of 10,000 documents](docs/step-9-size-and-cost.md)
+- [Document summaries and cross-references](docs/summaries-and-references.md)
 - [Review of the reference answers](docs/reference-review.md)
 
 ## Rebuild the sample corpus
@@ -49,6 +50,7 @@ uv run rag-corpus manifest ntrs-mix --size 830
 uv run rag-corpus download ntrs-pairs && uv run rag-corpus download ntrs-mix
 uv run rag-ingest standards ntrs-pairs ntrs-mix                       # about two minutes
 uv run rag-check-questions eval/questions-60.jsonl data/ingest/slice-1000
+uv run rag-references                                                 # which document cites which
 ```
 
 ## Ask a question
