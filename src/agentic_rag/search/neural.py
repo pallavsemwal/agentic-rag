@@ -47,7 +47,11 @@ MAX_TOKENS = 1024  # longest input, for a passage or a query and passage togethe
 
 def device_and_type() -> tuple[str, torch.dtype]:
     if not torch.cuda.is_available():
-        return "cpu", torch.bfloat16
+        # Without these instructions a CPU emulates bfloat16, about 10 times slower.
+        info = Path("/proc/cpuinfo")
+        flags = info.read_text() if info.exists() else ""
+        fast = "avx512_bf16" in flags or "amx_bf16" in flags
+        return "cpu", torch.bfloat16 if fast else torch.float32
     return "cuda", torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
 
 
