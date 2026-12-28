@@ -94,8 +94,8 @@ class Model:
                 {"input_ids": [inputs[i] for i in batch]}, return_tensors="pt"
             )
             return [(batch, step(padded.to(self.device)).float().cpu().numpy())]
-        except torch.cuda.OutOfMemoryError:
-            if len(batch) == 1:
+        except RuntimeError as e:  # a full GPU raises one of several types
+            if "out of memory" not in str(e) or len(batch) == 1:
                 raise
         torch.cuda.empty_cache()
         half = len(batch) // 2
