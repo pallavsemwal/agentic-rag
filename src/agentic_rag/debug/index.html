@@ -435,12 +435,57 @@ async function openDocs() {
   draw();
 }
 
+const written = {}; // summaries shown since the page was opened
+function drawSummary(id) {
+  const box = h("div"), button = h("button.main", { onclick: run }, "Summarize this document");
+  async function run() {
+    button.disabled = true;
+    if (!written[id]) box.replaceChildren(h("p.dim", { role: "status" }, `Asking ${settings().model}: one call to write, one to check…`));
+    try {
+      const s = written[id] ||= await api(`documents/${encodeURIComponent(id)}/summary`, { model: settings().model });
+      const part = s.passages_read < s.passages;
+      box.replaceChildren(
+        h("table", null, s.points.map(p => h("tr", null,
+          h("td", null, tag(p.label)), h("td", null, p.text),
+          h("td.n", null, p.pages.map((n, i) => [i ? ", " : "p. ", h("button.link", { onclick: () => openDocument(id, p.chunk_ids.find(c => pageOf(c) === n)) }, n)]))))),
+        s.points.length ? "" : h("p", null, "No point passed the checks."),
+        h("div.row", null,
+          tag(part ? `Read ${s.passages_read} of ${s.passages} passages` : "Read the whole document", part ? "warn" : "good"),
+          s.reviewed ? tag("Every point checked against its pages", "good") : tag("Not fully reviewed", "bad"),
+          h("span.dim", null, s.kept ? `${s.model}, saved earlier` : `${s.model}, ${time(s.llm_seconds)}, ${s.input_tokens.toLocaleString()} tokens in`)),
+        s.dropped.length ? h("details", null, h("summary", null, `${count(s.dropped.length, "point")} removed by the checks`),
+          s.dropped.map(([text, why]) => h("p", null, text, h("div.dim", null, why)))) : "");
+      button.hidden = true;
+    } catch (e) { box.replaceChildren(h("p", null, e.message)); button.disabled = false; }
+  }
+  const pageOf = c => state.document.chunks.find(x => x.chunk_id === c)?.first_page;
+  if (written[id]) run(); // following a page link draws the document again
+  return h("section", null, h("h3", null, "Summary"), button, box);
+}
+
+function drawReferences(r, id) {
+  if (!r) return h("p.dim", null, "No references yet. Run rag-references, then start the debugger again.");
+  const kinds = { superseded: "bad", "edition not held": "warn", current: "good" };
+  const list = (title, links, own) => h("details", { open: links.length > 0 && links.length <= 12 },
+    h("summary", null, `${title} (${links.length})`),
+    h("table", null, links.map(l => h("tr", null,
+      h("td", null, l.doc_id ? h("button.link", { onclick: () => openDocument(l.doc_id) }, l.name) : l.name,
+        h("details", null, h("summary.dim", null, `${l.doc_id && l.cited_as !== l.name ? `As ${l.cited_as}, ` : ""}${count(l.count, "passage")}`),
+          l.places.map(p => h("p.text", null, `“${p.quote}” `, h("button.link", { onclick: () => openDocument(own ? id : l.doc_id, p.chunk_id) }, `page ${p.page}`))))),
+      h("td.n", null, l.status && l.status !== "no edition named" ? tag(`Cited edition: ${l.status}`, kinds[l.status]) : "")))));
+  return h("section", null, h("h3", null, "References"),
+    list("Cites, in this collection", r.cites.filter(l => l.doc_id), true),
+    list("Cited by", r.cited_by, false),
+    list("Cites, not in this collection", r.cites.filter(l => !l.doc_id), true));
+}
+
 async function openDocument(id, chunk) {
   wanted.id = id;
   show("docs");
   try {
     const [doc] = await Promise.all([api("documents/" + encodeURIComponent(id)), openDocs()]);
     if (wanted.id !== id) return;
+    state.document = doc;
     const d = doc.record, s = d.standard;
     const box = h("div");
     const draw = text => {
@@ -456,6 +501,9 @@ async function openDocument(id, chunk) {
       s ? h("div.row", null, tag(s.current ? "Current revision" : "Not the current revision", s.current ? "good" : "warn"),
         [["supersedes", "Older revision"], ["superseded_by", "Newer revision"]].map(([key, text]) => s[key] && h("button.link", { onclick: () => openDocument(s[key]) }, text))) : "",
       h("details", null, h("summary", null, "Everything recorded about it"), h("pre", null, JSON.stringify(d, null, 1))),
+      doc.chunks.length ? drawSummary(id) : "",
+      drawReferences(doc.references, id),
+      h("h3", null, "Passages"),
       h("input", { type: "search", placeholder: "Find in its passages", "aria-label": "Find in its passages", oninput: e => { chunk = ""; draw(e.target.value); } }),
       box);
     draw("");

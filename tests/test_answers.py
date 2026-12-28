@@ -201,7 +201,7 @@ def test_compliance_needs_the_right_verdict():
 
 def test_api():
     llm = Scripted(draft([1]), LLMError("internal detail", True))
-    app = create_app(lambda: Answerer(KeywordSearch([GLASS, PAINT]), llm))
+    app = create_app(lambda: Answerer(KeywordSearch([GLASS, PAINT]), llm), lambda: None)
     with TestClient(app) as client:
         assert client.get("/health").json()["search"] == "bm25"
         body = client.post("/ask", json={"question": "annealed glass factor?"}).json()

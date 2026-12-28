@@ -17,6 +17,7 @@ import numpy as np
 from ..evaluation.answers import score
 from ..evaluation.questions import Question, relevant_chunks
 from ..evaluation.questions import load as load_questions
+from ..library import Library
 from ..llm import LLM, LLMError, connect
 from ..rag.answer import Answerer
 from ..rag.passages import KeywordSearch, Passage, document_name, load, rows
@@ -77,6 +78,7 @@ class Debugger:
         self.by_document: dict[str, list[Passage]] = defaultdict(list)
         for p in self.passages:
             self.by_document[p.doc_id].append(p)
+        self.library = Library(slice_dir, self.passages)
         loaded = load_questions(questions) if questions and questions.exists() else []
         self.questions = {q.id: q for q in loaded}
         self.holders = {q.id: self._holders(q) for q in loaded}
@@ -277,7 +279,23 @@ class Debugger:
             "record": self.documents[doc_id],
             "name": document_name(self.documents[doc_id]),
             "chunks": [self.describe(p) for p in chunks],
+            "references": self.references(doc_id),
         }
+
+    def references(self, doc_id: str) -> dict | None:
+        """What it cites and what cites it. None if rag-references has not been run."""
+        links, doc_id = self.library.links, self.library.original(doc_id)
+        if not links:
+            return None
+        return {
+            "cites": [asdict(link) for link in links.cites(doc_id)],
+            "cited_by": [asdict(link) for link in links.cited_by(doc_id)],
+        }
+
+    def summarise(self, doc_id: str, model: str) -> dict:
+        llm = self.connect(model)
+        summary, kept = self.library.summary(doc_id, llm, llm)
+        return {**asdict(summary), "kept": kept}
 
     def summary(self) -> dict:
         path = self.slice_dir / "summary.json"

@@ -167,7 +167,7 @@ def test_api_checks_a_submitted_report():
             return PASSAGES[:1]
 
     build = lambda: SimpleNamespace(search=Search(), llm=Model("meets"))
-    with TestClient(create_app(build)) as client:
+    with TestClient(create_app(build, lambda: None)) as client:
         body = {"question": "Does the pressure meet the limit?", "report": PASSAGES[1].text}
         reply = client.post("/check", json=body).json()
     assert reply["verdict"] == "meets"

@@ -1,6 +1,10 @@
 """HTTP API: POST /ask returns a cited answer, POST /check compares a report with a requirement,
 GET /health says whether it is ready.
 
+GET /documents finds documents by number or title. POST /documents/{id}/summary summarises one and
+GET /documents/{id}/references says what it cites and what cites it. POST /summarize joins what
+several documents say on a topic, GET /references?number=MIL-STD-461 finds who cites a document.
+
 Settings come from the environment: RAG_MODEL ("provider:model"), RAG_SLICE and RAG_PASSAGES.
 Search is by keyword unless RAG_VECTORS names a folder of vectors written by neural.py; then it is
 hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
@@ -16,18 +20,22 @@ agent uses RAG_MODEL, and a single search has no second reading. RAG_REVIEWER=no
 import logging
 import os
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from .agent import Agent, Outcome
 from .compliance.check import check_twice
+from .library import Library
 from .llm import LLMError, connect
 from .rag.answer import Answerer
 from .rag.hybrid import from_folder
 from .rag.passages import KeywordSearch, Passage, load
 from .rag.revisions import Register, RevisionSearch
+from .rag.summary import SinglePrompt
 
 logger = logging.getLogger("agentic_rag.api")
 CHECK_PASSAGES = 8
@@ -72,6 +80,76 @@ class Checked(BaseModel):
     passages: list[Citation] = Field(description="What was read, the submitted report left out")
 
 
+class Topic(BaseModel):
+    topic: str = Field(min_length=3, max_length=500)
+
+
+class TopicPoint(BaseModel):
+    text: str
+    citations: list[Citation]
+
+
+class TopicSummary(BaseModel):
+    points: list[TopicPoint]
+    dropped: list[tuple[str, str]] = Field(description="Points the checks removed, with the reason")
+    documents: list[str] = Field(description="Every document that was read")
+
+
+class DocumentRow(BaseModel):
+    doc_id: str
+    name: str
+    date: str
+    pages: int
+    status: str = Field(description='"current" or "superseded" for a standard')
+    url: str
+
+
+class SummaryPoint(BaseModel):
+    label: str = Field(description="about, method, result, requirement or limit")
+    text: str
+    pages: list[int]
+
+
+class Summarised(BaseModel):
+    document: DocumentRow
+    points: list[SummaryPoint]
+    dropped: list[tuple[str, str]] = Field(description="Points the checks removed, with the reason")
+    reviewed: bool = Field(description="A second reading compared every point with its passages")
+    passages: int
+    passages_read: int = Field(description="Fewer than `passages` if the document was too long")
+    model: str
+    kept: bool = Field(description="Written for an earlier request")
+
+
+class Place(BaseModel):
+    chunk_id: str
+    page: int
+    quote: str
+    url: str
+
+
+class Reference(BaseModel):
+    doc_id: str = Field(description="The other document, empty if it is not in the collection")
+    name: str
+    cited_as: str
+    status: str = Field(
+        description='Of the cited edition: "current", "superseded", "edition not held" or '
+        '"no edition named"'
+    )
+    count: int = Field(description="Passages that cite it")
+    places: list[Place]
+
+
+class References(BaseModel):
+    document: DocumentRow
+    cites: list[Reference]
+    cited_by: list[Reference]
+
+
+def references(links) -> list[Reference]:
+    return [Reference.model_validate(link, from_attributes=True) for link in links]
+
+
 def citation(p: Passage) -> Citation:
     return Citation(
         document=p.document,
@@ -83,9 +161,20 @@ def citation(p: Passage) -> Citation:
     )
 
 
+def slice_folder() -> Path:
+    return Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000"))
+
+
+passages_of = lru_cache(maxsize=1)(load)  # search and the library share one copy
+
+
+def library_from_environment() -> Library:
+    return Library(slice_folder(), passages_of(slice_folder()))
+
+
 def from_environment() -> Answerer | Agent:
-    slice_dir = Path(os.environ.get("RAG_SLICE", "data/ingest/slice-1000"))
-    passages = load(slice_dir)
+    slice_dir = slice_folder()
+    passages = passages_of(slice_dir)
     llm = connect(os.environ.get("RAG_MODEL", "local:qwen3-4b"))
     search = KeywordSearch(passages)
     if vectors := os.environ.get("RAG_VECTORS"):
@@ -105,10 +194,11 @@ def from_environment() -> Answerer | Agent:
     return Answerer(search, llm, k, reviewer)
 
 
-def create_app(build=from_environment) -> FastAPI:
+def create_app(build=from_environment, build_library=library_from_environment) -> FastAPI:
     @asynccontextmanager
     async def start(app: FastAPI):
         app.state.answerer = build()
+        app.state.library = build_library()
         yield
 
     app = FastAPI(title="Agentic RAG", lifespan=start)
@@ -159,6 +249,89 @@ def create_app(build=from_environment) -> FastAPI:
             reason=f.reason,
             warnings=f.warnings,
             passages=[citation(p) for p in found],
+        )
+
+    def failed(e: LLMError) -> HTTPException:
+        logger.error("LLM call failed: %s", e)
+        return HTTPException(503 if e.retryable else 502, "The language model failed")
+
+    def library(request: Request, doc_id: str = "") -> Library:
+        found = request.app.state.library
+        if doc_id and doc_id not in found.documents:
+            raise HTTPException(404, "No such document")
+        return found
+
+    def row(library: Library, doc_id: str) -> DocumentRow:
+        return DocumentRow.model_validate(library.found(doc_id), from_attributes=True)
+
+    def links(library: Library):
+        if not library.links:
+            raise HTTPException(503, "References are not extracted yet: run rag-references")
+        return library.links
+
+    @app.get("/documents")
+    def documents(
+        request: Request,
+        q: Annotated[str, Query(min_length=2, max_length=300)],
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> list[DocumentRow]:
+        found = library(request).find(q, limit)
+        return [DocumentRow.model_validate(f, from_attributes=True) for f in found]
+
+    @app.post("/documents/{doc_id}/summary")
+    def summary(doc_id: str, request: Request) -> Summarised:
+        lib, answerer = library(request, doc_id), request.app.state.answerer
+        # The agent keeps its reviewer in the answerer it uses.
+        reviewer = getattr(answerer, "answerer", answerer).reviewer
+        try:
+            s, kept = lib.summary(doc_id, answerer.llm, reviewer)
+        except LLMError as e:
+            raise failed(e) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return Summarised(
+            document=row(lib, s.doc_id),
+            points=[SummaryPoint(label=p.label, text=p.text, pages=p.pages) for p in s.points],
+            dropped=s.dropped,
+            reviewed=s.reviewed,
+            passages=s.passages,
+            passages_read=s.passages_read,
+            model=s.model,
+            kept=kept,
+        )
+
+    @app.get("/documents/{doc_id}/references")
+    def document_references(doc_id: str, request: Request, superseded: bool = False) -> References:
+        lib = library(request, doc_id)
+        doc_id, found = lib.original(doc_id), links(lib)
+        return References(
+            document=row(lib, doc_id),
+            cites=references(found.cites(doc_id)),
+            cited_by=references(found.cited_by(doc_id, superseded)),
+        )
+
+    @app.get("/references")
+    def who_cites(
+        request: Request,
+        number: Annotated[str, Query(min_length=3, max_length=100)],
+        superseded: bool = False,
+    ) -> list[Reference]:
+        return references(links(library(request)).citing(number, superseded))
+
+    @app.post("/summarize")
+    def summarize(body: Topic, request: Request) -> TopicSummary:
+        answerer = request.app.state.answerer
+        try:
+            s = SinglePrompt(answerer.search, answerer.llm).summarise(body.topic)
+        except LLMError as e:
+            raise failed(e) from e
+        return TopicSummary(
+            points=[
+                TopicPoint(text=p.text, citations=[citation(c) for c in p.passages])
+                for p in s.points
+            ],
+            dropped=s.dropped,
+            documents=list(dict.fromkeys(p.document for p in s.passages)),
         )
 
     return app

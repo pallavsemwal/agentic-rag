@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ..llm import PROVIDERS
+from ..llm import PROVIDERS, LLMError
 from .trace import Debugger, saved_runs
 
 PAGE = Path(__file__).with_name("index.html")
@@ -31,6 +31,10 @@ class Ask(BaseModel):
     k: int = Field(default=8, ge=1, le=50)
     depth: int = Field(default=20, ge=1, le=100)
     generate: bool = True
+
+
+class Summarise(BaseModel):
+    model: str = Field(max_length=200)
 
 
 def providers() -> list[dict]:
@@ -123,6 +127,15 @@ def create_app(debugger: Debugger, runs: Sequence[Path] = ()) -> FastAPI:
         if doc_id not in debugger.documents:
             raise HTTPException(404, "No such document")
         return debugger.document(doc_id)
+
+    @app.post("/api/documents/{doc_id}/summary")
+    def summary(doc_id: str, body: Summarise) -> dict:
+        if doc_id not in debugger.documents:
+            raise HTTPException(404, "No such document")
+        try:
+            return debugger.summarise(doc_id, body.model)
+        except (LLMError, ValueError) as e:  # ValueError: no text, unknown provider, missing key
+            raise HTTPException(502, str(e)) from e
 
     return app
 

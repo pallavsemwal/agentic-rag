@@ -163,7 +163,7 @@ def passes(*_):
 def test_api_with_the_agent():
     search = Search({"where is it": ["a"], "better": ["x"]})
     build = lambda: Agent(search, Model(queries=[["where is it"], ["better"]]))
-    with TestClient(create_app(build)) as client:
+    with TestClient(create_app(build, lambda: None)) as client:
         assert client.get("/health").json()["search"] == "fake"
         body = client.post("/ask", json={"question": "where is it"}).json()
     assert body["supported"] and body["searches"] == ["where is it", "better"]
