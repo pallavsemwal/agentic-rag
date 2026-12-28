@@ -61,7 +61,8 @@ class OpenAICompatible:
             raise LLMError(f"{self.name}: {type(e).__name__}", retryable=True) from e
         if response.is_error:
             message = f"{self.name}: HTTP {response.status_code} {response.text[:300]}"
-            if response.status_code == 429 and PER_DAY.search(response.text):
+            used_up = response.status_code == 429 and PER_DAY.search(response.text)
+            if used_up or response.status_code == 402:  # 402: no prepaid credit left
                 raise QuotaExhausted(message, raw=response.text)
             delay = RETRY_DELAY.search(response.text)
             raise LLMError(
@@ -77,7 +78,9 @@ class OpenAICompatible:
         except (json.JSONDecodeError, KeyError, IndexError) as e:
             raise LLMError(f"{self.name}: unexpected response format") from e
         if choice.get("finish_reason") != "stop":
-            raise LLMError(f"{self.name}: stopped with {choice.get('finish_reason')}", raw=text)
+            reason = choice.get("finish_reason")
+            # A reply that repeats itself until the limit is a matter of chance; asking again helps.
+            raise LLMError(f"{self.name}: stopped with {reason}", reason == "length", text)
         try:
             output = schema.model_validate_json(text)
         except ValidationError as e:

@@ -1,0 +1,21 @@
+holdout | v | n=59 judge Y/P/N 43/15/1 | shown 48: 34/14/0 | faithful 54 | rules correct(answerable) 40, success 49, wrong shown 9 | unans declined 10 | ev 49.0 | tok in 6943 | median out 216 | sec 2.4 | retried 12
+    by kind yes: {'everyday': '11/15', 'condition': '8/15', 'parts': '12/14', 'depends': '3/5', 'unanswerable': '9/10'}
+holdout | v+technical | n=59 judge Y/P/N 39/18/2 | shown 47: 30/17/0 | faithful 56 | rules correct(answerable) 37, success 46, wrong shown 11 | unans declined 10 | ev 48.0 | tok in 6801 | median out 232 | sec 2.5 | retried 12
+    by kind yes: {'everyday': '9/15', 'condition': '8/15', 'parts': '11/14', 'depends': '2/5', 'unanswerable': '9/10'}
+holdout | v+complete | n=59 judge Y/P/N 45/11/3 | shown 50: 37/11/2 | faithful 54 | rules correct(answerable) 41, success 50, wrong shown 9 | unans declined 9 | ev 49.0 | tok in 7570 | median out 237 | sec 2.6 | retried 14
+    by kind yes: {'everyday': '12/15', 'condition': '11/15', 'parts': '11/14', 'depends': '3/5', 'unanswerable': '8/10'}
+holdout | v+checklist | n=59 judge Y/P/N 43/15/1 | shown 48: 34/14/0 | faithful 54 | rules correct(answerable) 41, success 50, wrong shown 8 | unans declined 10 | ev 49.0 | tok in 7282 | median out 316 | sec 2.7 | retried 14
+    by kind yes: {'everyday': '11/15', 'condition': '8/15', 'parts': '12/14', 'depends': '3/5', 'unanswerable': '9/10'}
+holdout | v+technical+complete+checklist | n=59 judge Y/P/N 47/8/4 | shown 48: 39/8/1 | faithful 54 | rules correct(answerable) 39, success 49, wrong shown 9 | unans declined 10 | ev 48.0 | tok in 8697 | median out 367 | sec 4.4 | retried 15
+    by kind yes: {'everyday': '12/15', 'condition': '11/15', 'parts': '12/14', 'depends': '4/5', 'unanswerable': '8/10'}
+not judged ['c-depends-01', 'c-depends-02', 'c-depends-03', 'c-depends-04', 'c-parts-11', 'c-parts-12', 'c-parts-14', 'c-parts-15', 'c-unanswerable-02', 'c-unanswerable-03', 'c-unanswerable-04', 'c-unanswerable-05', 'c-unanswerable-06', 'c-unanswerable-07', 'c-unanswerable-08', 'c-unanswerable-09', 'c-unanswerable-10']
+holdout-headings | v | n=42 judge Y/P/N 28/12/2 | shown 40: 27/11/2 | faithful 38 | rules correct(answerable) 34, success 34, wrong shown 7 | unans declined 1 | ev 41.0 | tok in 6629 | median out 238 | sec 2.3 | retried 3
+    by kind yes: {'everyday': '10/15', 'condition': '10/15', 'parts': '7/10', 'depends': '0/1', 'unanswerable': '1/1'}
+holdout-headings | v+technical+complete+checklist | n=59 judge Y/P/N 46/10/3 | shown 49: 38/10/1 | faithful 56 | rules correct(answerable) 40, success 49, wrong shown 9 | unans declined 9 | ev 48.0 | tok in 8485 | median out 341 | sec 4.3 | retried 13
+    by kind yes: {'everyday': '11/15', 'condition': '12/15', 'parts': '12/14', 'depends': '3/5', 'unanswerable': '8/10'}
+('holdout', 'versions+technical') vs versions gained [] lost ['c-everyday-02', 'c-everyday-13', 'c-parts-04', 'c-depends-01']
+('holdout', 'versions+complete') vs versions gained ['c-everyday-11', 'c-condition-01', 'c-condition-07', 'c-condition-13', 'c-parts-10'] lost ['c-parts-07', 'c-parts-14', 'c-unanswerable-09']
+('holdout', 'versions+checklist') vs versions gained [] lost []
+('holdout', 'versions+technical+complete+checklist') vs versions gained ['c-everyday-05', 'c-everyday-14', 'c-condition-01', 'c-condition-07', 'c-condition-13', 'c-parts-10', 'c-depends-03'] lost ['c-everyday-13', 'c-parts-07', 'c-unanswerable-09']
+('holdout-headings', 'versions') vs versions gained ['c-everyday-05', 'c-condition-01', 'c-condition-02'] lost ['c-everyday-01', 'c-everyday-12', 'c-parts-07']
+('holdout-headings', 'versions+technical+complete+checklist') vs versions gained ['c-everyday-05', 'c-condition-01', 'c-condition-02', 'c-condition-05', 'c-condition-13'] lost ['c-everyday-13', 'c-unanswerable-09']

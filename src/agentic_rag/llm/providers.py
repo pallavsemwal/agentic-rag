@@ -34,6 +34,7 @@ PROVIDERS = {
     "gemini": Service(
         "https://generativelanguage.googleapis.com/v1beta/openai/",
         "GEMINI_API_KEY",
+        settings={"max_tokens": 8000},  # one reply once ran to 40,000 tokens
         per_minute=5,
         attempts=8,
         timeout=300,

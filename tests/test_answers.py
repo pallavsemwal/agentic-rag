@@ -55,7 +55,9 @@ def test_openai_adapter_sends_the_schema_and_reads_the_reply():
     [
         (httpx.Response(429, text="slow down"), True),
         (httpx.Response(401, text="bad key"), False),
-        (openai_reply('{"value"', "length"), False),
+        (httpx.Response(402, text="no credit"), False),
+        (openai_reply('{"value"', "length"), True),
+        (openai_reply("", "content_filter"), False),
         (openai_reply('{"other": 1}'), True),
     ],
 )

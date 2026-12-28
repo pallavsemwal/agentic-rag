@@ -1,0 +1,16 @@
+{
+ "model": "gemini:gemini-4-hydrogen",
+ "right": {
+  "No": 2,
+  "Yes": 28,
+  "Partly": 12
+ },
+ "faithful": 0.9048,
+ "reference": {
+  "good": 38,
+  "wrong": 1,
+  "incomplete": 2,
+  "unclear question": 1
+ },
+ "errors": 17
+}
