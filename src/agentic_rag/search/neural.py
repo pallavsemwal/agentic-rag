@@ -197,7 +197,31 @@ def embed(embedder: Embedder, texts: list[str], folder: Path, part: int = 10_000
     return np.concatenate(parts)
 
 
+def embed_only(folder: Path, name: str) -> None:
+    """Vectors for a whole index. One file of passages is in memory at a time."""
+    out = folder / "out" / name
+    out.mkdir(parents=True, exist_ok=True)
+    embedder = None
+    for path in sorted(folder.glob("passages-*.jsonl.xz")):
+        target = out / f"part-{path.name[9:-9]}.npy"
+        if target.exists():
+            continue
+        embedder = embedder or Embedder(name)
+        with lzma.open(path, "rt", encoding="utf-8") as f:
+            texts = [json.loads(line)["text"] for line in f]
+        started = time.time()
+        vectors = embedder.passages(texts).astype(np.float16)
+        unfinished = target.with_suffix(".tmp.npy")
+        np.save(unfinished, vectors)
+        unfinished.replace(target)
+        print(f"  {path.name}: {len(texts)} in {time.time() - started:.0f} s", flush=True)
+
+
 def run_set(folder: Path) -> None:
+    settings = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+    if "embed" in settings:
+        print(f"{folder.name}: vectors only", flush=True)
+        return embed_only(folder, settings["embed"])
     ids, texts = [], []
     for path in sorted(folder.glob("passages-*.jsonl.xz")):
         with lzma.open(path, "rt", encoding="utf-8") as f:
@@ -206,7 +230,6 @@ def run_set(folder: Path) -> None:
                 ids.append(row["id"])
                 texts.append(row["text"])
     queries = json.loads((folder / "queries.json").read_text(encoding="utf-8"))
-    settings = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     found = {"bm25": json.loads((folder / "bm25.json").read_text(encoding="utf-8"))}
     out = folder / "out"
     out.mkdir(exist_ok=True)
