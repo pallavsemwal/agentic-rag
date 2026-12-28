@@ -26,6 +26,7 @@ def test_the_mark_follows_from_the_facts(statuses, mark):
 def test_declining_is_right_only_when_the_documents_hold_no_answer():
     assert right(judged(declined=True), answerable=False) == "Yes"
     assert right(judged("stated"), answerable=False) == "No"
+    assert right(judged("stated"), answerable=False, answered=False) == "Yes"
     assert right(judged("stated", declined=True), answerable=True) == "No"
 
 

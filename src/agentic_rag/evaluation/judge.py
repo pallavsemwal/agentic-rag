@@ -83,6 +83,7 @@ class Case:
     source: list[Passage]
     answer: str
     cited: list[Passage]
+    answered: bool = True  # False when the system itself says that it has no answer
 
 
 def shown(passages: list[Passage]) -> str:
@@ -100,10 +101,10 @@ def judge(llm: LLM, case: Case) -> Judgement:
     return llm.generate(SYSTEM, text, Judgement).output
 
 
-def right(j: Judgement, answerable: bool) -> str:
-    """Yes, Partly or No, by rule."""
+def right(j: Judgement, answerable: bool, answered: bool = True) -> str:
+    """Yes, Partly or No, by rule. A system that declines may still say what it did find."""
     if not answerable:
-        return "Yes" if j.declined else "No"
+        return "Yes" if j.declined or not answered else "No"
     found = Counter(f.status for f in j.facts)
     if j.declined or not found["stated"] + found["distorted"] or found["contradicted"]:
         return "No"
@@ -131,8 +132,9 @@ def marks(cases: list[Case], llm: LLM) -> list[dict]:
         rows.append(
             {
                 "id": case.id,
-                "right": right(j, bool(case.question.evidence)),
-                "faithful": all(s.supported for s in j.statements),
+                "right": right(j, bool(case.question.evidence), case.answered),
+                # An answer that declines cites nothing, so its statements cannot be checked.
+                "faithful": all(s.supported for s in j.statements) if case.answered else None,
                 "reference": j.reference,
                 "judgement": j.model_dump(),
             }
@@ -183,6 +185,7 @@ def main() -> None:
             sources(q, chunks, by_id),
             answers[q.id]["answer"],
             [by_id[c] for c in answers[q.id]["cited"]],
+            answers[q.id]["answered"],
         )
         for q in questions
         if q.id in answers
@@ -196,7 +199,7 @@ def main() -> None:
     summary = {
         "model": args.model,
         "right": dict(Counter(r["right"] for r in good)),
-        "faithful": mean(r["faithful"] for r in good),
+        "faithful": mean(r["faithful"] for r in good if r["faithful"] is not None),
         "reference": dict(Counter(r["reference"] for r in good)),
         "errors": len(rows) - len(good),
     }
