@@ -12,6 +12,7 @@ search and requirement checks. Built step by step, with each design choice teste
 - [Step 6: checking answers against their sources](docs/step-6-checked-answers.md)
 - [Step 7: an agent that splits questions and searches again](docs/step-7-agent.md), with [a diagram of the loop](docs/agent-diagram/index.html)
 - [Step 8: document revisions and compliance checks](docs/step-8-revisions-and-compliance.md)
+- [Step 9: size and cost of 10,000 documents](docs/step-9-size-and-cost.md)
 - [Review of the reference answers](docs/reference-review.md)
 
 ## Rebuild the sample corpus
