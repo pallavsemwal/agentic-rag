@@ -8,6 +8,8 @@
    "fail": 41,
    "insufficient": 20
   },
+  "to_a_person": 0,
+  "wrong": 5,
   "failures_passed": 0,
   "judged_without_evidence": 1,
   "input_tokens_mean": 3484.32,
@@ -29,6 +31,8 @@
    "fail": 8,
    "insufficient": 2
   },
+  "to_a_person": 0,
+  "wrong": 4,
   "failures_passed": 0,
   "judged_without_evidence": 0,
   "input_tokens_mean": 3370.3,
@@ -48,6 +52,8 @@
    "pass": 10,
    "insufficient": 5
   },
+  "to_a_person": 0,
+  "wrong": 1,
   "failures_passed": 0,
   "judged_without_evidence": 0,
   "input_tokens_mean": 3085.5417,
@@ -66,6 +72,8 @@
    "insufficient": 4,
    "fail": 7
   },
+  "to_a_person": 0,
+  "wrong": 3,
   "failures_passed": 1,
   "judged_without_evidence": 0,
   "input_tokens_mean": 3509.25,

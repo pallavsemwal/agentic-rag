@@ -1,7 +1,20 @@
-import pytest
+from types import SimpleNamespace
 
+import pytest
+from fastapi.testclient import TestClient
+
+from agentic_rag.api import create_app
 from agentic_rag.compliance import UnknownUnit, convert
-from agentic_rag.compliance.check import Conclusion, Extraction, Requirement, Result, compare
+from agentic_rag.compliance.check import (
+    Conclusion,
+    Extraction,
+    Judgement,
+    Requirement,
+    Result,
+    check_twice,
+    compare,
+)
+from agentic_rag.llm import Reply
 from agentic_rag.rag.passages import Passage
 
 PASSAGES = [
@@ -123,6 +136,42 @@ def test_a_quote_may_skip_words_but_not_add_any():
     assert verdict(need(), skipped) == "meets"
     added = got(0.39, "kPa", quote="The pressure ... 0.38 kPa")
     assert verdict(need(), added) == "insufficient evidence"
+
+
+class Model:
+    name = "fake"
+
+    def __init__(self, judged):
+        self.judged = judged
+
+    def generate(self, system, user, schema):
+        if schema is Judgement:
+            output = Judgement(reason="as read", verdict=self.judged)
+        else:
+            output = extraction(need(passage=2), got(0.39, "kPa", passage=1))
+        return Reply(output=output, model="fake", seconds=0, input_tokens=0, output_tokens=0)
+
+
+def test_a_verdict_needs_both_ways_to_agree():
+    report_first = PASSAGES[::-1]
+    assert check_twice(Model("meets"), "?", report_first).verdict == "meets"
+    differ = check_twice(Model("does not meet"), "?", report_first)
+    assert differ.verdict == "needs a person" and "as read" in differ.reason
+
+
+def test_api_checks_a_submitted_report():
+    class Search:
+        name = "fixed"
+
+        def search(self, query, k):
+            return PASSAGES[:1]
+
+    build = lambda: SimpleNamespace(search=Search(), llm=Model("meets"))
+    with TestClient(create_app(build)) as client:
+        body = {"question": "Does the pressure meet the limit?", "report": PASSAGES[1].text}
+        reply = client.post("/check", json=body).json()
+    assert reply["verdict"] == "meets"
+    assert [p["document"] for p in reply["passages"]] == ["Standard"]
 
 
 def test_synthetic_labels_follow_from_the_limits():

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>How the agent works</title>
+<meta name="claude:search" content="A diagram of the loop inside a question-answering agent over NASA documents: plan, search, write, check, and one retry with new queries. Beside it, one real question is followed through every step, from a failed first search to a cited answer. Grey page, black type, orange for steps done by the language model. Also called an agent flowchart or architecture diagram.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#0c0c0d,#f1f2f4);--soft:light-dark(#4d5057,#b0b4bc);--panel:light-dark(#fff,#1f2124);--mark:#ff4f00;--line:light-dark(#b9bcc3,#44484f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:32px max(16px,3vw) 56px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:600;margin:0 0 12px;text-wrap:balance}
+main>p{max-width:66ch;margin:0 0 28px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px 48px;align-items:start}
+figure{margin:0}svg{display:block;width:100%;height:auto}
+figcaption{color:var(--soft);font-size:15px;margin-top:10px}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:0 0 6px}
+.q{font-size:18px;margin:0 0 18px}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 16px;padding:14px 0;border-top:1px solid var(--line)}
+li b{font-weight:600}li p{margin:0 0 4px}li small{font-size:14px;color:var(--soft);display:block}
+.ai b::after{content:"";display:inline-block;width:10px;height:10px;background:var(--mark);margin-left:8px}
+.end{background:var(--panel);padding:14px 16px;margin-top:8px;border:0}
+h2.rules{margin-top:44px}
+.rules+div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 36px}
+.rules+div p{margin:0;border-top:2px solid var(--ink);padding-top:10px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}svg{max-width:420px;margin:auto}}
+@media(max-width:480px){li{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<h1>The agent checks its own answer and searches once more if it fails</h1>
+<p>The loop is our own code. Orange marks the steps where it calls Gemini. Gemini writes search queries and answers, and reads answers a second time. It cannot do anything else.</p>
+<div class="two">
+<figure><svg viewBox="0 0 420 668" role="img" aria-label="A question goes to plan, search, write and check. If the check finds no problem the answer is shown. If it finds one, new queries are written and the search runs once more." font-family="Geist,system-ui,sans-serif" fill="currentColor">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#a)">
+<path d="M275 44V76" marker-end="url(#a)"/><path d="M275 148V188" marker-end="url(#a)"/><path d="M275 292V332" marker-end="url(#a)"/><path d="M275 404V444" marker-end="url(#a)"/><path d="M275 548V600" marker-end="url(#a)"/>
+<path d="M150 496H72V412" marker-end="url(#a)"/><path d="M72 324V240H146" marker-end="url(#a)"/></g>
+<text x="275" y="32" text-anchor="middle" font-size="16" font-weight="600">Your question</text>
+<g font-size="13"><text x="285" y="173">the question + parts</text><text x="285" y="317">best 8 passages</text><text x="285" y="429">answer with sources</text><text x="285" y="579">no problem</text>
+<text x="60" y="516">a problem,</text><text x="60" y="533">first time only</text><text x="64" y="228">1 or 2 new</text><text x="80" y="260">queries</text></g>
+<g fill="#ff4f00"><rect x="150" y="80" width="250" height="68"/><rect x="150" y="336" width="250" height="68"/><rect x="8" y="328" width="128" height="80"/><rect x="150" y="448" width="250" height="50"/></g>
+<g fill="none" stroke="currentColor" stroke-width="2"><rect x="150" y="192" width="250" height="100"/><rect x="150" y="448" width="250" height="100"/></g>
+<g fill="#0c0c0d" text-anchor="middle"><g font-size="17" font-weight="600"><text x="275" y="109">Plan</text><text x="275" y="365">Write</text><text x="72" y="360">Rewrite</text><text x="275" y="470">Check</text></g>
+<g font-size="13"><text x="275" y="131">split it if it has several parts</text><text x="275" y="387">answer only from the passages</text><text x="72" y="380">ask for what</text><text x="72" y="396">is missing</text><text x="275" y="489">second reading by Gemini</text></g></g>
+<g text-anchor="middle"><text x="275" y="219" font-size="17" font-weight="600">Search</text><g font-size="13"><text x="275" y="241">BM25 keywords + BGE-M3 meaning</text><text x="275" y="260">cross-encoder reranks the top 50</text><text x="275" y="279">only the edition you mean</text><text x="275" y="520">numbers and names must</text><text x="275" y="537">appear in the cited passages</text></g>
+<rect x="150" y="604" width="250" height="56" fill="currentColor"/><g fill="var(--bg)"><text x="275" y="628" font-size="16" font-weight="600">Answer, marked as supported</text><text x="275" y="647" font-size="13">with its sources</text></g></g>
+</svg><figcaption>If the second attempt still has a problem, the answer comes back marked as not supported, with the reasons.</figcaption></figure>
+<section><h2>One real question, step by step</h2>
+<p class="q">“Do we have to scramble the uplink so nobody else can control our satellite, and how strong must it be?”</p>
+<ol>
+<li class="ai"><b>Plan</b><div><p>Two queries: “satellite uplink scrambling requirements” and “uplink signal strength requirements satellite control”.</p><small>It misread “how strong” as signal strength.</small></div></li>
+<li><b>Search</b><div><p>8 passages, none of them from the right standard.</p></div></li>
+<li class="ai"><b>Write</b><div><p>“The provided passages do not contain information regarding whether the uplink must be scrambled…”</p></div></li>
+<li><b>Check</b><div><p>Problem: the passages lack the answer.</p></div></li>
+<li class="ai"><b>Rewrite</b><div><p>“spacecraft command link encryption authentication standards NASA” and “RF command uplink margin requirements spacecraft”.</p><small>Now it uses the words that the standard uses.</small></div></li>
+<li><b>Search</b><div><p>6 new passages, 3 of them from NASA-STD-1006. The first 8 are kept.</p></div></li>
+<li class="ai"><b>Write</b><div><p>Commands must be protected with encryption that meets or exceeds FIPS 140 Level 1, as stated in NASA-STD-1006 Revision A.</p></div></li>
+<li class="ai"><b>Check</b><div><p>No problem found.</p></div></li>
+</ol>
+<p class="end">The answer matches the reference. The steps shown here took 3.8 seconds of Gemini time, without the checks and the searches.</p>
+</section></div>
+<h2 class="rules">What keeps it under control</h2><div>
+<p>One retry at most. A second one gained almost nothing in our tests.</p>
+<p>No query runs twice. Without a new query, the loop stops.</p>
+<p>Gemini has no tool besides search queries, so text hidden in a document cannot make it act.</p>
+<p>If planning fails, the agent simply searches for the question itself.</p></div>
+</main></body></html>

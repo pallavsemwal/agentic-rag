@@ -4,6 +4,7 @@ Two ways to decide, on the same passages:
 
     code     the model extracts limit and result, code converts and compares (compliance/check.py)
     direct   the model gives the verdict
+    both     a verdict where the two agree, otherwise the case goes to a person
 
 Two ways to get the passages:
 
@@ -13,8 +14,8 @@ Two ways to get the passages:
 A synthetic report is always handed over, as a user would, and is never in the search index.
 Real, synthetic and revision cases are scored apart, because they show different things.
 The "real-2" cases were written after the first run on "real" had led to a change in the extraction,
-so they are the fair test of that change. Three verdicts are possible, so always saying "pass" is not a neutral guess: the errors that count
-most are failures that are passed.
+so they are the fair test of that change. Three verdicts are possible, so always saying "pass" is not
+a neutral guess: the errors that count most are failures that are passed.
 """
 
 import argparse
@@ -22,7 +23,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from ..compliance.check import check, judge_directly
+from ..compliance.check import check, check_twice, judge_directly
 from ..llm import LLMError, connect
 from ..rag.hybrid import from_folder
 from ..rag.passages import Passage, load
@@ -32,8 +33,9 @@ from .answers import mean
 from .questions import Evidence, Question, relevant_chunks
 
 SETS = ("synthetic", "revisions", "real", "real-2")  # files in --cases
-DECIDE = {"code": check, "direct": judge_directly}
+DECIDE = {"code": check, "direct": judge_directly, "both": check_twice}
 SHORT = {"meets": "pass", "does not meet": "fail", "insufficient evidence": "insufficient"}
+SHORT["needs a person"] = "person"
 
 
 def given(case: dict, chunks: list[dict], by_id: dict[str, Passage]) -> list[Passage]:
@@ -66,8 +68,10 @@ def summary(rows: list[dict]) -> dict:
             "right": sum(r["right"] for r in rows),
             "share_right": mean(r["right"] for r in rows),
             "wanted": dict(wanted),
+            "to_a_person": sum(r["verdict"] == "person" for r in rows),
+            "wrong": sum(not r["right"] and r["verdict"] != "person" for r in rows),
             "failures_passed": sum(r["verdict"] == "pass" for r in fails),
-            "judged_without_evidence": sum(r["verdict"] != "insufficient" for r in missing),
+            "judged_without_evidence": sum(r["verdict"] in ("pass", "fail") for r in missing),
             "input_tokens_mean": mean(r["input_tokens"] for r in rows),
             "output_tokens_mean": mean(r["output_tokens"] for r in rows),
         }
@@ -93,7 +97,7 @@ def main() -> None:
     parser.add_argument("--cases", type=Path, default=Path("eval/compliance"))
     parser.add_argument("--sets", nargs="+", choices=SETS, default=list(SETS))
     parser.add_argument("--passages", choices=("given", "search"), default="given")
-    parser.add_argument("--ways", nargs="+", choices=DECIDE, default=list(DECIDE))
+    parser.add_argument("--ways", nargs="+", choices=DECIDE, default=["code", "direct"])
     parser.add_argument("--run", type=int, default=1)
     parser.add_argument("--slice", type=Path, default=Path("data/ingest/slice-1000"))
     parser.add_argument("--vectors", type=Path, help="folder written by neural.py, for search")

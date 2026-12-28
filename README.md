@@ -3,14 +3,16 @@
 Question answering over NASA technical reports and standards, with cited evidence, revision-aware
 search and requirement checks. Built step by step, with each design choice tested by experiment.
 
-**Status:** steps 1 to 6 are done.
+**Status:** steps 1 to 8 are done.
 
 - [Step 1: corpus check](docs/step-1-corpus-check.md)
 - [Steps 2 and 3: evaluation and ingestion](docs/steps-2-3-evaluation-and-ingestion.md)
 - [Step 4: keyword search with cited answers](docs/step-4-baseline.md)
 - [Step 5: search by meaning, hybrid search and reranking](docs/step-5-search.md)
 - [Step 6: checking answers against their sources](docs/step-6-checked-answers.md)
-- [Step 7: an agent that splits questions and searches again](docs/step-7-agent.md)
+- [Step 7: an agent that splits questions and searches again](docs/step-7-agent.md), with [a diagram of the loop](docs/agent-diagram/index.html)
+- [Step 8: document revisions and compliance checks](docs/step-8-revisions-and-compliance.md)
+- [Step 9: size and cost of 10,000 documents](docs/step-9-size-and-cost.md)
 - [Review of the reference answers](docs/reference-review.md)
 
 ## Rebuild the sample corpus

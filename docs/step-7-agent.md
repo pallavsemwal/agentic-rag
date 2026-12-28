@@ -130,4 +130,5 @@ GEMINI_API_KEY=unused uv run rag-agent --model gemini:gemini-3.5-flash-lite --ve
   --ranking eval/results/step-5/ranking-bge.json --out eval/results/step-7 --run 1   # and --run 2
 ```
 
-To use the agent in the API, set `RAG_AGENT=1`, together with `RAG_VECTORS` and `RAG_REVIEWER`.
+The API uses the agent by default since 28 December 2026. Set `RAG_VECTORS` to get the search it was
+measured with. `RAG_AGENT=0` turns it off.
