@@ -4,10 +4,10 @@ import pytest
 
 from agentic_rag.evaluation import checks as runner
 from agentic_rag.llm import LLMError, Reply
-from agentic_rag.rag.answer import Answerer, Draft
+from agentic_rag.rag.answer import COMPLETE, SYSTEM, Answerer, Draft
 from agentic_rag.rag.checks import claims, missing_items, quantities, unsupported_numbers
 from agentic_rag.rag.passages import Passage
-from agentic_rag.rag.review import Review
+from agentic_rag.rag.review import Checklist, Fact, Review
 
 
 def passage(text: str, document: str = "NASA-STD-5001 Revision A: Factors of safety") -> Passage:
@@ -115,9 +115,9 @@ class Model:
         return Reply(self.output, "fake", 1, 1, 0.1)
 
 
-def ask(text, reviewer=None, answered=True):
+def ask(text, reviewer=None, answered=True, checklist=False):
     draft = Draft(citations=[1], answer=text, answered=answered, verdict="not applicable")
-    answerer = Answerer(None, Model(draft), reviewer=reviewer)
+    answerer = Answerer(None, Model(draft), reviewer=reviewer, checklist=checklist)
     return answerer.ask_over("How wide is H4RG-1?", [passage("H4RG-1 is 2 mm wide.")])
 
 
@@ -139,3 +139,23 @@ def test_an_answer_whose_review_failed_is_not_supported():
 
 def test_declined_answers_are_not_checked():
     assert ask("Nothing about 9 mm.", reviewed("incomplete"), answered=False).problems == []
+
+
+def test_the_checklist_names_each_missing_fact():
+    def fact(name, status):
+        return Fact(fact=name, passages="", answer="", status=status)
+
+    good = Model(Checklist(facts=[fact("width", "given")], unsupported=[]))
+    assert ask("It is 2 mm.", good, checklist=True).supported
+    facts = [fact("width", "given"), fact("height", "missing"), fact("unit", "wrong")]
+    bad = Model(Checklist(facts=facts, unsupported=["It is blue."]))
+    assert ask("It is 2 mm.", bad, checklist=True).problems == [
+        "review: missing: height",
+        "review: wrong: unit",
+        "review: not in passages: It is blue.",
+    ]
+
+
+def test_the_complete_prompt_replaces_the_limit_on_sentences():
+    assert "one to three sentences" in SYSTEM and "one to three sentences" not in COMPLETE
+    assert "Give every condition" in COMPLETE

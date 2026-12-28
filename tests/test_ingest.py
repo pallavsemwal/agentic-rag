@@ -138,6 +138,21 @@ def test_small_neighbours_merge_only_under_the_same_parent():
     assert [s.path[-1] for s in sections(doc)] == ["4.1 Shock", "4.2 Heat", "5 Records"]
 
 
+def test_a_chunk_that_starts_inside_a_list_repeats_what_introduces_it():
+    items = [("text", f"{letter}. {PROSE}.", 1) for letter in "abcdefghijklmnopqrstuvwxyz"]
+    doc = make(
+        ("heading", "4 Tests", 1, 1),
+        ("text", "Low voltage practices", 1),
+        ("text", "Do the following:", 1),
+        *items,
+    )
+    plain, repeated = (chunk_document(doc, target=200, repeat_heading=r) for r in (False, True))
+    assert [c.chunk_id for c in plain] == [c.chunk_id for c in repeated] and len(plain) > 2
+    assert plain[0].text == repeated[0].text
+    for before, after in zip(plain[1:], repeated[1:], strict=True):
+        assert after.text == f"Low voltage practices\nDo the following:\n{before.text}"
+
+
 def test_figures_carry_the_paragraphs_that_mention_them():
     assert mentioned_numbers("see Figs. 3 and 4, and Figures 6 through 8") == {
         "3",

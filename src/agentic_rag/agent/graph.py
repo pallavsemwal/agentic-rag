@@ -19,7 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from ..llm import LLM, LLMError
 from ..rag.answer import Answer, Answerer, Search
 from ..rag.passages import Passage
-from .prompts import PLAN, REWRITE, Queries, rewrite_prompt
+from .prompts import PLAN, REWRITE, TECHNICAL, Plan, Queries, rewrite_prompt
 
 MAX_QUERIES = {"plan": 3, "rewrite": 2}
 
@@ -71,7 +71,8 @@ def tidy(queries: list[str], tried: list[str], limit: int) -> list[str]:
 
 class Agent:
     """`k` passages go into the first answer. A retry adds up to `extra` new ones, so that what
-    was already found is not lost."""
+    was already found is not lost. `technical` adds a search in technical words when a question
+    uses everyday ones; `complete` and `checklist` are explained in `Answerer`."""
 
     def __init__(
         self,
@@ -82,10 +83,14 @@ class Agent:
         retries: int = 1,  # a second retry gained 1 of 120 answers, see docs/step-7-agent.md
         k: int = 8,
         extra: int = 6,
+        technical: bool = False,
+        complete: bool = False,
+        checklist: bool = False,
     ):
         self.search, self.llm, self.k, self.extra = search, llm, k, extra
         self.use_plan, self.max_retries = plan, retries
-        self.answerer = Answerer(search, llm, k, reviewer)
+        self.technical = technical
+        self.answerer = Answerer(search, llm, k, reviewer, complete, checklist)
         self.graph = self._build()
 
     def _build(self):
@@ -102,16 +107,19 @@ class Agent:
         )
         return graph.compile()
 
-    def _queries(self, system: str, user: str, tried: list[str], step: str) -> tuple[list, dict]:
+    def _queries(
+        self, system: str, user: str, tried: list[str], step: str, schema: type[Queries] = Queries
+    ) -> tuple[list, dict]:
         """Queries from the model. If it fails, the agent goes on without them."""
         try:
-            reply = self.llm.generate(system, user, Queries)
+            reply = self.llm.generate(system, user, schema)
         except LLMError as e:
             return [], {"step": step, "error": str(e)}
         queries = tidy(reply.output.queries, tried, MAX_QUERIES[step])
         return queries, {
             "step": step,
             "queries": queries,
+            **({"technical": reply.output.technical} if schema is Plan else {}),
             "input_tokens": reply.input_tokens,
             "output_tokens": reply.output_tokens,
             "seconds": reply.seconds,
@@ -120,9 +128,12 @@ class Agent:
     def plan(self, state: State) -> dict:
         if not self.use_plan:
             return {"queries": [state["question"]]}
-        queries, step = self._queries(PLAN, f"Question: {state['question']}", [], "plan")
+        system, schema = (PLAN + TECHNICAL, Plan) if self.technical else (PLAN, Queries)
+        user = f"Question: {state['question']}"
+        queries, step = self._queries(system, user, [], "plan", schema)
         # The question itself is always searched too, in case the split loses something.
         queries = [state["question"]] if len(queries) < 2 else [state["question"], *queries]
+        queries += tidy([step.get("technical", "")], queries, 1)
         return {"queries": queries, "steps": [*state["steps"], step]}
 
     def find(self, state: State) -> dict:

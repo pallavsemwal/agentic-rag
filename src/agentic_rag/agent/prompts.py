@@ -14,6 +14,13 @@ each, at most 3. Each query must be understandable alone: repeat the names, numb
 conditions it needs.
 - Never answer the question, and never add a name, number or document that it does not contain."""
 
+TECHNICAL = """
+
+"technical": if the question uses everyday words where a NASA report or standard would use \
+technical ones, write the whole question once more as a query in those technical words. Change \
+only the wording, not what is asked. If the question already uses technical words, leave it \
+empty."""
+
 REWRITE = """\
 A search did not find everything that is needed to answer a question about NASA technical \
 reports and standards. Write 1 or 2 new queries that look for what is missing.
@@ -27,6 +34,10 @@ that was tried.
 
 class Queries(BaseModel):
     queries: list[str] = Field(description="Search queries, most important first")
+
+
+class Plan(Queries):
+    technical: str = Field(description="The question in technical words, or empty")
 
 
 def rewrite_prompt(

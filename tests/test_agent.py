@@ -1,3 +1,4 @@
+import argparse
 import json
 
 import pytest
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 from agentic_rag import api
 from agentic_rag.agent import Agent
 from agentic_rag.agent.graph import interleave, tidy
-from agentic_rag.agent.prompts import Queries
+from agentic_rag.agent.prompts import Plan, Queries
 from agentic_rag.api import create_app
 from agentic_rag.evaluation import agent as runner
 from agentic_rag.evaluation.agent import Stopped, Store, StoredLLM
@@ -183,3 +184,24 @@ def test_the_agent_and_its_second_reading_are_on_by_default(monkeypatch):
     assert api.from_environment().answerer.reviewer is None
     monkeypatch.setenv("RAG_AGENT", "0")
     assert not isinstance(api.from_environment(), Agent)
+
+
+def test_technical_words_add_one_search():
+    class Planner(Model):
+        def generate(self, system, user, schema):
+            if schema is Plan:
+                assert "everyday words" in system
+                plan = Plan(queries=["q"], technical="q in technical words")
+                return Reply(plan, "fake", 1, 1, 0.1)
+            return super().generate(system, user, schema)
+
+    search = Search({"q": ["a"], "q in technical words": ["x"]})
+    outcome = Agent(search, Planner(), technical=True).ask("q")
+    assert search.asked == ["q", "q in technical words"] and outcome.shown
+
+
+def test_changes_are_added_to_an_arm():
+    assert runner.arm_name("versions+complete+checklist") == "versions+complete+checklist"
+    for wrong in ("versions+other", "other", "complete"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            runner.arm_name(wrong)

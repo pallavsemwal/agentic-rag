@@ -62,6 +62,7 @@ def build(
     out: Path,
     failures: dict[str, str],
     parse_seconds: float = 0,
+    repeat_heading: bool = False,
 ) -> dict:
     """Everything after parsing: revisions, duplicates, chunks and the files of the slice."""
     out.mkdir(parents=True, exist_ok=True)
@@ -122,7 +123,7 @@ def build(
                 row["record_ids"].append(by_key[other].doc_id)
         rows.append(row)
         if k not in duplicate_of:
-            chunks.extend(chunk.chunk_document(doc))
+            chunks.extend(chunk.chunk_document(doc, repeat_heading=repeat_heading))
     write_jsonl(out / "documents.jsonl", rows)
     write_jsonl(out / "parsed.jsonl", (d.to_dict() for d in parsed.values()))
     write_jsonl(out / "chunks.jsonl", (c.to_dict() for c in chunks))

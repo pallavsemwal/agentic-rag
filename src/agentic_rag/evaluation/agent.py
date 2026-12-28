@@ -13,6 +13,12 @@ Step 8 adds the revision-aware search (rag/revisions.py) to two of them:
     versions        labels, superseded revisions left out unless asked for, and revision history
     fixed-versions  the same search without the agent
 
+Changes that are tested on top of one of these are added with "+", such as versions+complete:
+
+    technical  one more search in technical words, if the question uses everyday ones
+    complete   the answer prompt asks for every condition and exception
+    checklist  the review goes through the facts one by one
+
 Replies and searches are stored and shared by all arms. So the arms differ only where the agent
 does something different, not by chance, and a stopped run continues where it was. The stored
 reply keeps its tokens and seconds, so every arm still pays for all of its own calls.
@@ -47,7 +53,16 @@ VERSION_ARMS = {
     "versions": ("chosen", {}),
     "fixed-versions": ("fixed", {}),
 }
+CHANGES = ("technical", "complete", "checklist")
 DEPTH = 20  # results stored per query
+
+
+def arm_name(name: str) -> str:
+    """Accepts a known arm with any changes after it."""
+    base, *changes = name.split("+")
+    if base not in ARMS | VERSION_ARMS or set(changes) - set(CHANGES):
+        raise argparse.ArgumentTypeError(f"unknown arm {name}")
+    return name
 
 
 class Stopped(RuntimeError):
@@ -169,7 +184,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", required=True, help="provider:model")
     parser.add_argument("--reviewer", help="provider:model, by default the same as --model")
-    parser.add_argument("--arms", nargs="+", choices=[*ARMS, *VERSION_ARMS], default=list(ARMS))
+    parser.add_argument("--arms", nargs="+", type=arm_name, default=list(ARMS))
     parser.add_argument("--run", type=int, default=1, help="another number asks everything again")
     parser.add_argument("--questions", type=Path, default=Path("eval/questions-60.jsonl"))
     parser.add_argument("--only", help="only question IDs that start with this")
@@ -177,6 +192,7 @@ def main() -> None:
     parser.add_argument("--vectors", type=Path, required=True, help="folder written by neural.py")
     parser.add_argument("--reranker", default="bge-reranker-v2-m3")
     parser.add_argument("--ranking", type=Path, help="rankings to start the search store from")
+    parser.add_argument("--replies", type=Path, help="reply store to share with another index")
     parser.add_argument("--out", type=Path, required=True, help="folder for results and stores")
     args = parser.parse_args()
 
@@ -185,7 +201,7 @@ def main() -> None:
     if args.ranking:
         ranked = json.loads(args.ranking.read_text(encoding="utf-8"))["ranked"]
         searches.rows = {q: ids[:DEPTH] for q, ids in ranked.items()} | searches.rows
-    replies = Store(args.out / "replies.jsonl")
+    replies = Store(args.replies or args.out / "replies.jsonl")
     writer, reviewer = connect(args.model), connect(args.reviewer or args.model)
     by_id = {p.chunk_id: p for p in passages}
     search = StoredSearch(
@@ -206,8 +222,10 @@ def main() -> None:
                 llm = StoredLLM(writer, replies, args.run)
                 review = StoredLLM(reviewer, replies, args.run, llm.used)
                 search.queries = 0
-                settings = ARMS[VERSION_ARMS[arm][0] if arm in VERSION_ARMS else arm]
-                agent = Agent(searches_by_arm.get(arm, search), llm, review, **settings)
+                base, *changes = arm.split("+")
+                settings = ARMS[VERSION_ARMS[base][0] if base in VERSION_ARMS else base]
+                settings = settings | dict.fromkeys(changes, True)
+                agent = Agent(searches_by_arm.get(base, search), llm, review, **settings)
                 rows[arm].append(result(q, agent.ask(q.question), llm, search, register))
             marks = "  ".join(
                 f"{a} {'ok' if rows[a][-1]['success'] else 'no'}/{rows[a][-1]['retries']}"

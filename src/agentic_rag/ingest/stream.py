@@ -44,7 +44,9 @@ def load_parsed(folder: Path) -> Iterator[ParsedDocument]:
                 yield ParsedDocument.from_dict(json.loads(line))
 
 
-def build_slice(data: Path, name: str, base: Path, known: Path, out: Path) -> dict:
+def build_slice(
+    data: Path, name: str, base: Path, known: Path, out: Path, repeat_heading: bool = False
+) -> dict:
     """The documents of a smaller slice, in the same order, followed by the new ones."""
     by_key: dict[str, manifest.Document] = {}
     for source in ("standards", "ntrs-pairs", "ntrs-mix"):
@@ -58,7 +60,7 @@ def build_slice(data: Path, name: str, base: Path, known: Path, out: Path) -> di
     failures = {k: d.error for k, d in new.items() if d.status == "failed"}
     for d in load_parsed(data / "ingest" / "parsed" / name):
         parsed[d.doc_id], by_key[d.doc_id] = d, new[d.doc_id]
-    return build(by_key, parsed, out, failures)
+    return build(by_key, parsed, out, failures, repeat_heading=repeat_heading)
 
 
 class Stream:
@@ -152,13 +154,19 @@ def main() -> None:
     parser.add_argument("--copy-to", type=Path)
     parser.add_argument("--base", type=Path, default=Path("data/ingest/slice-1000"))
     parser.add_argument("--out", default="slice-10000")
+    parser.add_argument("--repeat-heading", action="store_true", help="see ingest/chunk.py")
     args = parser.parse_args()
     if args.command == "choose":
         known = {d.doc_id for p in args.known.glob("*.jsonl") for d in manifest.read(p)}
         print(choose(args.data, args.name, args.size, args.seed, known))
     elif args.command == "build":
         out = args.data / "ingest" / args.out
-        print(json.dumps(build_slice(args.data, args.name, args.base, args.known, out), indent=1))
+        print(
+            json.dumps(
+                build_slice(args.data, args.name, args.base, args.known, out, args.repeat_heading),
+                indent=1,
+            )
+        )
     else:
         stream = Stream(args.data, args.name, args.copy_to)
         print(json.dumps(stream.run(PoliteClient(), args.want, args.minutes * 60)))
