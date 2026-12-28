@@ -16,7 +16,7 @@ def key(doc: Document) -> str:
     return Path(doc.path).stem if doc.source == "standards" else doc.doc_id
 
 
-def _parse(job: tuple[str, str, int | None]) -> tuple[str, dict | None, str]:
+def parse_file(job: tuple[str, str, int | None]) -> tuple[str, dict | None, str]:
     path, doc_id, max_pages = job
     try:
         parser = plaintext if path.endswith(".txt") else pdfium
@@ -47,7 +47,7 @@ def run(
     parsed: dict[str, ParsedDocument] = {}
     failures: dict[str, str] = {}
     with ProcessPoolExecutor(workers) as pool:
-        for doc_id, result, error in pool.map(_parse, jobs):
+        for doc_id, result, error in pool.map(parse_file, jobs):
             if result is None:
                 failures[doc_id] = error
             else:
