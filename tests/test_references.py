@@ -71,7 +71,7 @@ def links(tmp_path):
             {"chunk_id": f"{d}/c{i}", "doc_id": d, "kind": "text", "text": t, "first_page": i}
             for i, (d, t) in enumerate(texts, 1)
         ]
-        edges = extract(DOCUMENTS, chunks, register, {"TM-2001-1234": "R3"})
+        edges = extract(DOCUMENTS, chunks, register, {"TM-2001-1234": "R3", "AIAA-2001-77": "R2"})
         return Links(DOCUMENTS, edges, register)
 
     return build
@@ -121,3 +121,10 @@ def test_who_cites_a_document_outside_the_collection(links):
     assert {c.doc_id for c in found.citing("mil-std-461")} == {"R1", "R3"}  # S1__1 is superseded
     assert {c.doc_id for c in found.citing("MIL-STD-461F")} == {"R1"}
     assert len(found.citing("MIL-STD-461", superseded=True)) == 3
+
+
+def test_an_aiaa_number_needs_words_of_the_title(links):
+    right = links(("R1", "Roe, Thin Aluminum Panels in Fatigue, AIAA Paper 2001-0077"))
+    wrong = links(("R1", "Roe, Formation Flight Benefits, AIAA Paper 2001-0077"))
+    assert [c.doc_id for c in right.cites("R1")] == ["R2"]
+    assert [c.doc_id for c in wrong.cites("R1")] == [""]

@@ -4,7 +4,8 @@ It needs only documents.jsonl and chunks.jsonl, so nothing has to be parsed agai
 document citing another. A cited document that is in the collection is linked in one of four ways:
 
     standard number   NASA-STD-5001B, to that revision, or to the current one if none is named
-    report number     NASA/TM-2013-217380, with the numbers from the yearly NTRS metadata
+    report number     NASA/TM-2013-217380, with the numbers from the yearly NTRS metadata; for AIAA
+                      papers, words of the title must stand near it
     record number     20130009374
     title             the full title of at least five words with a year or a quotation mark near it,
                       unless the number of another document stands before it
@@ -138,6 +139,14 @@ def names_in(text: str) -> list[Name]:
     return sorted(find(text), key=lambda n: n.start)
 
 
+def same_paper(text: str, start: int, end: int, title: str) -> bool:
+    """Whether at least half the longer words of a title stand around its number. AIAA numbers are
+    often mistyped, in reference lists and in the metadata, so the number alone is not enough."""
+    near = set(WORD.findall(text[max(0, start - 300) : end + 200].lower()))
+    words = {w for w in WORD.findall(title.lower()) if len(w) > 3}
+    return bool(words) and len(words & near) >= len(words) / 2
+
+
 def cited(text: str, start: int, end: int, names: list[Name]) -> bool:
     """Whether a title stands in a citation of that document, not in a list of abbreviations or
     behind the number of another document with the same title."""
@@ -213,10 +222,14 @@ def extract(
             if name.number in own_numbers[source] or name.number == source:
                 continue
             for target, status in resolver.resolve(name, source):
+                end = name.start + len(name.text)
+                paper = name.kind == "AIAA paper" and target
+                if paper and not same_paper(text, name.start, end, by_id[target]["title"]):
+                    target = ""
                 families.add(family(target))
                 if (target or name.number, name.edition) not in named:
                     named.add((target or name.number, name.edition))
-                    add(chunk, name, target, status, name.start + len(name.text))
+                    add(chunk, name, target, status, end)
         for doc_id, start, end in titles.find(text):
             title = " ".join(titles.words[doc_id])
             if family(doc_id) in families or title in own_titles.get(source, ""):
