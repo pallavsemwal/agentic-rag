@@ -3,6 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from agentic_rag import api
 from agentic_rag.agent import Agent
 from agentic_rag.agent.graph import interleave, tidy
 from agentic_rag.agent.prompts import Queries
@@ -167,3 +168,18 @@ def test_api_with_the_agent():
         body = client.post("/ask", json={"question": "where is it"}).json()
     assert body["supported"] and body["searches"] == ["where is it", "better"]
     assert body["llm_seconds"] == pytest.approx(0.4)  # plan, answer, rewrite, answer
+
+
+def test_the_agent_and_its_second_reading_are_on_by_default(monkeypatch):
+    for name in ("RAG_AGENT", "RAG_REVIEWER", "RAG_VECTORS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("RAG_REVISIONS", "0")
+    monkeypatch.setattr(api, "load", lambda path: [])
+    monkeypatch.setattr(api, "KeywordSearch", lambda passages: None)
+    monkeypatch.setattr(api, "connect", lambda name: name)
+    built = api.from_environment()
+    assert isinstance(built, Agent) and built.answerer.reviewer == built.llm
+    monkeypatch.setenv("RAG_REVIEWER", "none")
+    assert api.from_environment().answerer.reviewer is None
+    monkeypatch.setenv("RAG_AGENT", "0")
+    assert not isinstance(api.from_environment(), Agent)

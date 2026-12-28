@@ -6,9 +6,11 @@ Search is by keyword unless RAG_VECTORS names a folder of vectors written by neu
 hybrid with the reranker RAG_RERANKER, which needs the `neural` dependency group.
 Of a standard, only the revision that the question means is searched (rag/revisions.py);
 RAG_REVISIONS=0 searches all of them.
-RAG_REVIEWER ("provider:model") adds a second reading of each answer by that model.
-RAG_AGENT=1 lets the model split a question into searches, and search once more if the answer has a
-problem. It was measured with hybrid search, Gemini and a reviewer, see docs/step-7-agent.md.
+The agent splits a question into searches where that helps, and searches once more if the answer has
+a problem. It was measured with hybrid search, Gemini and a reviewer, see docs/step-7-agent.md.
+RAG_AGENT=0 answers from one search instead.
+RAG_REVIEWER ("provider:model") names the model that reads each answer a second time. Without it, the
+agent uses RAG_MODEL, and a single search has no second reading. RAG_REVIEWER=none turns it off.
 """
 
 import logging
@@ -91,10 +93,14 @@ def from_environment() -> Answerer | Agent:
         search = from_folder(passages, Path(vectors), reranker)
     if os.environ.get("RAG_REVISIONS", "1") == "1":
         search = RevisionSearch(search, Register.load(slice_dir)).with_titles(passages)
-    reviewer = os.environ.get("RAG_REVIEWER")
     k = int(os.environ.get("RAG_PASSAGES", "8"))
-    reviewer = connect(reviewer) if reviewer else None
-    if os.environ.get("RAG_AGENT", "0") == "1":
+    agent = os.environ.get("RAG_AGENT", "1") == "1"
+    named = os.environ.get("RAG_REVIEWER")
+    if named:
+        reviewer = None if named == "none" else connect(named)
+    else:
+        reviewer = llm if agent else None
+    if agent:
         return Agent(search, llm, reviewer, k=k)
     return Answerer(search, llm, k, reviewer)
 
